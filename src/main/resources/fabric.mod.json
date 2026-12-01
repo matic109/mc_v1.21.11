@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "anticheat_test",
+  "version": "${version}",
+  "name": "Anticheat Test Mod",
+  "description": "Client-side combat and player-visibility test features for anticheat validation.",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.mccheat.AnticheatTestMod"] },
+  "mixins": ["anticheat_test.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

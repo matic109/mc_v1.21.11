@@ -1,0 +1,25 @@
+{
+  "required": true,
+  "package": "dev.mccheat.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "BlockMixin",
+    "BlockRenderManagerMixin",
+    "BlockStateMixin",
+    "CameraMixin",
+    "ClientConnectionMixin",
+    "ClientPlayNetworkHandlerMixin",
+    "ClientPlayerEntityMixin",
+    "ClientPlayerInteractionManagerMixin",
+    "EntityMixin",
+    "GameRendererAccessor",
+    "GameRendererMixin",
+    "InGameHudMixin",
+    "LivingEntityMixin",
+    "MinecraftClientAccessor",
+    "MinecraftClientMixin",
+    "PlayerEntityMixin",
+    "TickManagerMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}
