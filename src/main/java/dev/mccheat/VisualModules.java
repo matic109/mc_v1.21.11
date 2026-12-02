@@ -8,6 +8,8 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
+import java.util.ArrayList;
+import java.util.List;
 
 /** HUD overlay modules; Player ESP and chams use their own world/entity render paths. */
 public final class VisualModules {
@@ -36,79 +38,113 @@ public final class VisualModules {
     // ------------------------------------------------------------------ hud
 
     private static final int HUD_MARGIN = 6;
+    private static final int HUD_PAD = 2;
     private static final int HUD_TEXT = 0xFFEDEDED;
     private static final int HUD_DIM = 0xFF9AA0A6;
-    private static final int HUD_DIVIDER = 0xFF7D8394;
-    private static final float HUD_TITLE_SCALE = 2.0f;
-    private static final String HUD_TITLE = "Matictf";
+    private static final int HUD_MIN_WIDTH = 18;
+    private static final int FPS_HIT_PAD = 1;
 
     private static boolean hudDragging;
     private static float hudDragOffsetX;
     private static float hudDragOffsetY;
 
-    private record HudBounds(int x, int y, int width, int height) { }
+    private static boolean fpsDragging;
+    private static float fpsDragOffsetX;
+    private static float fpsDragOffsetY;
 
-    /** FPS centred on the top edge, then the draggable brand/module block. */
+    /** Block rectangle plus the side the list hugs, so it always reads away from the screen edge. */
+    private record HudBounds(int x, int y, int width, int height, boolean alignRight) { }
+
+    /** FPS counter rectangle; small text, so it is hit-tested with a little padding. */
+    private record FpsBounds(int x, int y, int width, int height) { }
+
+    /** Enabled module names in catalog order; the HUD module itself never appears in its own list. */
+    private static List<ModuleCatalog.Module> hudModules(ModConfig config) {
+        List<ModuleCatalog.Module> modules = new ArrayList<>();
+        for (ModuleCatalog.Module module : ModuleCatalog.ALL) {
+            if (module.id().equals("hud")) continue;
+            if (!config.moduleEnabled(module.id())) continue;
+            modules.add(module);
+        }
+        return modules;
+    }
+
+    private static Text fpsText(MinecraftClient client) {
+        return Text.literal(client.getCurrentFps() + " fps");
+    }
+
+    /** Top-centre until the player drags it somewhere; clamped to the screen like the module list. */
+    private static FpsBounds fpsBounds(MinecraftClient client, int screenWidth, int screenHeight) {
+        ModConfig config = AnticheatTestMod.CONFIG;
+        int width = client.textRenderer.getWidth(fpsText(client));
+        int height = client.textRenderer.fontHeight;
+        float x = config.fpsPositioned ? config.fpsX : (screenWidth - width) / 2.0f;
+        float y = config.fpsPositioned ? config.fpsY : 2.0f;
+        return new FpsBounds(
+                Math.round(clamp(x, HUD_MARGIN, screenWidth - HUD_MARGIN - width)),
+                Math.round(clamp(y, HUD_MARGIN, screenHeight - HUD_MARGIN - height)),
+                width, height);
+    }
+
+    /** FPS counter, then the draggable module list. */
     private static void renderHud(DrawContext ctx, MinecraftClient client) {
-        Text fps = Text.literal(client.getCurrentFps() + " fps");
-        int center = ctx.getScaledWindowWidth() / 2;
-        ctx.drawTextWithShadow(client.textRenderer, fps, center - client.textRenderer.getWidth(fps) / 2, 2, HUD_DIM);
+        if (!AnticheatTestMod.CONFIG.moduleEnabled("hud")) return;
+
+        FpsBounds fps = fpsBounds(client, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());
+        ctx.drawTextWithShadow(client.textRenderer, fpsText(client), fps.x(), fps.y(), HUD_DIM);
 
         drawHudBlock(ctx, client);
     }
 
     /** Same block, drawn inside a screen so the cursor can drag it around. */
     public static void renderHudInScreen(DrawContext ctx, MinecraftClient client) {
-        drawHudBlock(ctx, client);
+        if (!AnticheatTestMod.CONFIG.moduleEnabled("hud")) return;
+        renderHud(ctx, client);
     }
 
     private static void drawHudBlock(DrawContext ctx, MinecraftClient client) {
         ModConfig config = AnticheatTestMod.CONFIG;
         HudBounds bounds = hudBounds(client, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());
-        int fontHeight = client.textRenderer.fontHeight;
-        int lineHeight = fontHeight + 2;
-        int titleHeight = (int) Math.ceil(fontHeight * HUD_TITLE_SCALE);
+        boolean shadow = config.moduleBoolSetting("hud", "shadow", true);
+        int lineHeight = client.textRenderer.fontHeight + 2;
+        int cursor = bounds.y() + HUD_PAD;
 
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(bounds.x(), bounds.y());
-        ctx.getMatrices().scale(HUD_TITLE_SCALE, HUD_TITLE_SCALE);
-        ctx.drawTextWithShadow(client.textRenderer, Text.literal(HUD_TITLE), 0, 0, 0xFFFFFFFF);
-        ctx.getMatrices().popMatrix();
-
-        // Grey divider between the brand and the module list.
-        int dividerY = bounds.y() + titleHeight + 3;
-        ctx.fill(bounds.x(), dividerY, bounds.x() + bounds.width(), dividerY + 1, HUD_DIVIDER);
-
-        int cursor = dividerY + 5;
-        for (ModuleCatalog.Module module : ModuleCatalog.ALL) {
-            if (!config.moduleEnabled(module.id())) continue;
-            ctx.drawTextWithShadow(client.textRenderer, Text.literal(module.name()), bounds.x(), cursor, HUD_TEXT);
+        for (ModuleCatalog.Module module : hudModules(config)) {
+            Text name = Text.literal(module.name());
+            int textX = bounds.alignRight()
+                    ? bounds.x() + bounds.width() - client.textRenderer.getWidth(name)
+                    : bounds.x();
+            if (shadow) {
+                ctx.drawTextWithShadow(client.textRenderer, name, textX, cursor, HUD_TEXT);
+            } else {
+                ctx.drawText(client.textRenderer, name, textX, cursor, HUD_TEXT, false);
+            }
             cursor += lineHeight;
         }
     }
 
-    /** Block size and clamped position; unpositioned HUDs default to the top-right with a margin. */
+    /**
+     * Block size and clamped position. The list hugs whichever half of the screen it was dragged
+     * into: left-aligned on the right half, right-aligned on the left half, so names never run
+     * off the edge as the block crosses the middle.
+     */
     private static HudBounds hudBounds(MinecraftClient client, int screenWidth, int screenHeight) {
         ModConfig config = AnticheatTestMod.CONFIG;
-        int fontHeight = client.textRenderer.fontHeight;
-        int lineHeight = fontHeight + 2;
-        int titleHeight = (int) Math.ceil(fontHeight * HUD_TITLE_SCALE);
-
-        int width = (int) Math.ceil(client.textRenderer.getWidth(Text.literal(HUD_TITLE)) * HUD_TITLE_SCALE);
+        int lineHeight = client.textRenderer.fontHeight + 2;
+        int width = HUD_MIN_WIDTH;
         int enabled = 0;
-        for (ModuleCatalog.Module module : ModuleCatalog.ALL) {
-            if (!config.moduleEnabled(module.id())) continue;
+        for (ModuleCatalog.Module module : hudModules(config)) {
             enabled++;
             width = Math.max(width, client.textRenderer.getWidth(Text.literal(module.name())));
         }
-        int height = titleHeight + 8 + enabled * lineHeight;
+        int height = enabled * lineHeight + HUD_PAD * 2;
 
         float x = config.hudPositioned ? config.hudX : screenWidth - HUD_MARGIN - width;
         float y = config.hudPositioned ? config.hudY : HUD_MARGIN;
-        return new HudBounds(
-                Math.round(clamp(x, HUD_MARGIN, screenWidth - HUD_MARGIN - width)),
-                Math.round(clamp(y, HUD_MARGIN, screenHeight - HUD_MARGIN - height)),
-                width, height);
+        int bx = Math.round(clamp(x, HUD_MARGIN, screenWidth - HUD_MARGIN - width));
+        int by = Math.round(clamp(y, HUD_MARGIN, screenHeight - HUD_MARGIN - height));
+        boolean alignRight = bx + width / 2f >= screenWidth / 2f;
+        return new HudBounds(bx, by, width, height, alignRight);
     }
 
     private static float clamp(float value, float min, float max) {
@@ -116,12 +152,28 @@ public final class VisualModules {
         return Math.max(min, Math.min(max, value));
     }
 
-    /** Starts dragging the HUD when the cursor grabs it; used by the client GUI. */
+    private static boolean inside(double mouseX, double mouseY, int x, int y, int width, int height) {
+        return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
+    }
+
+    /** Starts dragging the FPS counter or the module list; used by the client GUI. */
     public static boolean hudMouseClicked(double mouseX, double mouseY) {
         MinecraftClient client = MinecraftClient.getInstance();
-        HudBounds bounds = hudBounds(client, client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight());
-        if (mouseX < bounds.x() || mouseX > bounds.x() + bounds.width()) return false;
-        if (mouseY < bounds.y() || mouseY > bounds.y() + bounds.height()) return false;
+        int screenWidth = client.getWindow().getScaledWidth();
+        int screenHeight = client.getWindow().getScaledHeight();
+        if (!AnticheatTestMod.CONFIG.moduleEnabled("hud")) return false;
+
+        FpsBounds fps = fpsBounds(client, screenWidth, screenHeight);
+        if (inside(mouseX, mouseY, fps.x() - FPS_HIT_PAD, fps.y() - FPS_HIT_PAD,
+                fps.width() + FPS_HIT_PAD * 2, fps.height() + FPS_HIT_PAD * 2)) {
+            fpsDragging = true;
+            fpsDragOffsetX = (float) mouseX - fps.x();
+            fpsDragOffsetY = (float) mouseY - fps.y();
+            return true;
+        }
+
+        HudBounds bounds = hudBounds(client, screenWidth, screenHeight);
+        if (!inside(mouseX, mouseY, bounds.x(), bounds.y(), bounds.width(), bounds.height())) return false;
         hudDragging = true;
         hudDragOffsetX = (float) mouseX - bounds.x();
         hudDragOffsetY = (float) mouseY - bounds.y();
@@ -129,12 +181,21 @@ public final class VisualModules {
     }
 
     public static boolean hudMouseDragged(double mouseX, double mouseY) {
-        if (!hudDragging) return false;
+        if (!hudDragging && !fpsDragging) return false;
         MinecraftClient client = MinecraftClient.getInstance();
         int screenWidth = client.getWindow().getScaledWidth();
         int screenHeight = client.getWindow().getScaledHeight();
-        HudBounds size = hudBounds(client, screenWidth, screenHeight);
         ModConfig config = AnticheatTestMod.CONFIG;
+
+        if (fpsDragging) {
+            FpsBounds fps = fpsBounds(client, screenWidth, screenHeight);
+            config.fpsX = clamp((float) mouseX - fpsDragOffsetX, HUD_MARGIN, screenWidth - HUD_MARGIN - fps.width());
+            config.fpsY = clamp((float) mouseY - fpsDragOffsetY, HUD_MARGIN, screenHeight - HUD_MARGIN - fps.height());
+            config.fpsPositioned = true;
+            return true;
+        }
+
+        HudBounds size = hudBounds(client, screenWidth, screenHeight);
         config.hudX = clamp((float) mouseX - hudDragOffsetX, HUD_MARGIN, screenWidth - HUD_MARGIN - size.width());
         config.hudY = clamp((float) mouseY - hudDragOffsetY, HUD_MARGIN, screenHeight - HUD_MARGIN - size.height());
         config.hudPositioned = true;
@@ -142,8 +203,9 @@ public final class VisualModules {
     }
 
     public static boolean hudMouseReleased() {
-        if (!hudDragging) return false;
+        if (!hudDragging && !fpsDragging) return false;
         hudDragging = false;
+        fpsDragging = false;
         AnticheatTestMod.CONFIG.save();
         return true;
     }

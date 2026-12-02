@@ -258,6 +258,9 @@ public final class ModuleCatalog {
                     toggle("onAnchor", "On Anchor", true)),
 
             // ==================== VISUALS ====================
+ module("hud", "Visuals", "HUD", "On-screen module list; drag it around and it flips to hug the nearest edge", false,
+ toggle("shadow", "Text Shadow", true)),
+
             module("targetHud", "Visuals", "Target HUD", "Displays opponent health, avatar, and equipment overlay", false,
                     setting("duration", "Display Duration", 500.0, 5000.0, 1800.0, "ms"),
                     toggle("showArmor", "Show Armor", true),
@@ -363,7 +366,7 @@ public final class ModuleCatalog {
                     toggle("exposedOnly", "Exposed Only", false)),
 
             // ==================== BAD AC ====================
-            module("killAura", "BAD AC", "KillAura", "Automatically attacks nearby targets without manually aiming; turn Players Only off to hit mobs and animals instead", true,
+            module("killAura", "Blatant", "KillAura", "Automatically attacks nearby targets without manually aiming; turn Players Only off to hit mobs and animals instead", true,
                     setting("range", "Attack Range", 2.0, 6.0, 3.2, "m"),
                     setting("cps", "Clicks Per Second", 4.0, 20.0, 11.0, " CPS"),
                     setting("fov", "FOV", 30.0, 360.0, 120.0, "°"),
@@ -372,73 +375,73 @@ public final class ModuleCatalog {
                     toggle("throughWalls", "Through Walls", false),
                     toggle("swing", "Client Swing", true)),
 
-            module("fly", "BAD AC", "Fly", "Allows players to fly without creative mode", true,
+            module("fly", "Blatant", "Fly", "Allows players to fly without creative mode", true,
                     setting("speed", "Flight Speed", 0.5, 5.0, 1.0, "x"),
                     setting("verticalSpeed", "Vertical Speed", 0.5, 5.0, 1.0, "x"),
                     toggle("antiKick", "Anti Kick", true),
                     toggle("glide", "Glide", false)),
 
-            module("speed", "BAD AC", "Speed", "Makes the player move significantly faster than normal", true,
+            module("speed", "Blatant", "Speed", "Makes the player move significantly faster than normal", true,
                     setting("multiplier", "Speed Multiplier", 1.1, 3.0, 1.4, "x"),
                     toggle("onlyOnGround", "Only On Ground", true),
                     toggle("sprintBoost", "Sprint Boost", true)),
 
-            module("jesus", "BAD AC", "Jesus", "Allows walking or moving across water as if it were solid ground", true,
+            module("jesus", "Blatant", "Jesus", "Allows walking or moving across water as if it were solid ground", true,
                     toggle("walkOnWater", "Walk On Water", true),
                     toggle("lavaProof", "Lava Proof", false),
                     setting("sinkSpeed", "Sink Speed", 0.0, 1.0, 0.2, "x")),
 
-            module("noFall", "BAD AC", "NoFall", "Prevents fall damage", false,
+            module("noFall", "Blatant", "NoFall", "Prevents fall damage", false,
                     setting("minHeight", "Min Fall Height", 1.0, 5.0, 2.0, " blocks"),
                     toggle("groundSpoof", "Ground Spoof", true)),
 
-            module("nuker", "BAD AC", "Nuker", "Breaks nearby blocks automatically", true,
+            module("nuker", "Blatant", "Nuker", "Breaks nearby blocks automatically", true,
                     setting("range", "Break Range", 2.0, 6.0, 4.5, "m"),
                     setting("delay", "Break Delay", 0.0, 10.0, 1.0, " ticks"),
                     toggle("onlyOres", "Only Ores", false),
                     toggle("skipUnbreakable", "Skip Unbreakable", true)),
 
-            module("backTrack", "BAD AC", "BackTrack", "Delays outgoing packets so the server keeps working from older positions", true,
+            module("backTrack", "Blatant", "BackTrack", "Delays outgoing packets so the server keeps working from older positions", true,
                     ModuleCatalog.Setting.choice("mode", "Mode", List.of("Latency", "Pulse"), "Latency"),
                     setting("delayMin", "Min Delay", 50.0, 2000.0, 100.0, " ms", 1),
                     setting("delayMax", "Max Delay", 50.0, 2000.0, 500.0, " ms", 1)),
 
-            module("silentAim", "BAD AC", "Silent Aim", "Aims your outgoing rotation at nearby targets without moving the camera", true,
+            module("silentAim", "Blatant", "Silent Aim", "Aims your outgoing rotation at nearby targets without moving the camera", true,
                     setting("range", "Range", 2.0, 8.0, 4.5, "m"),
                     setting("fov", "FOV", 10.0, 360.0, 120.0, "°"),
                     toggle("players", "Players", true),
                     toggle("hostileMobs", "Hostile Mobs", true),
                     toggle("passiveMobs", "Passive Mobs", false)),
 
-            module("hitFlick", "BAD AC", "Hit Flick", "Silently points your knockback direction elsewhere on hit without moving the camera", true,
+            module("hitFlick", "Blatant", "Hit Flick", "Silently points your knockback direction elsewhere on hit without moving the camera", true,
                     ModuleCatalog.Setting.choice("mode", "Mode", List.of("Pull", "Upward", "Horizontal", "Custom"), "Pull"),
                     setting("customYaw", "Custom Yaw", -180.0, 180.0, 0.0, "°"),
                     setting("customPitch", "Custom Pitch", -90.0, 90.0, 0.0, "°"),
                     setting("cooldown", "Cooldown", 1.0, 40.0, 15.0, " ticks")),
 
-            module("criticals", "BAD AC", "Criticals", "Makes attacks count as critical hits without normal jumping", true,
+            module("criticals", "Blatant", "Criticals", "Makes attacks count as critical hits without normal jumping", true,
                     toggle("always", "Always Critical", true),
                     setting("packetOffset", "Packet Offset", 0.0, 0.5, 0.0625, " y")),
 
-            module("timer", "BAD AC", "Timer", "Alters the client's game timer, changing how quickly the game runs", true,
+            module("timer", "Blatant", "Timer", "Alters the client's game timer, changing how quickly the game runs", true,
                     setting("speed", "Timer Speed", 0.5, 3.0, 1.2, "x"),
                     toggle("onlyWhileMoving", "Only While Moving", false)),
 
-            module("velocity", "BAD AC", "Velocity", "Modifies incoming knockback", true,
+            module("velocity", "Blatant", "Velocity", "Modifies incoming knockback", true,
                     setting("horizontal", "Horizontal", 0.0, 100.0, 0.0, "%"),
                     setting("vertical", "Vertical", 0.0, 100.0, 0.0, "%"),
                     toggle("onlyInCombat", "Only In Combat", false)),
 
-            module("chestStealer", "BAD AC", "ChestStealer", "Automatically takes items from chests", false,
+            module("chestStealer", "Blatant", "ChestStealer", "Automatically takes items from chests", false,
                     setting("delay", "Take Delay", 0.0, 10.0, 1.0, " ticks"),
                     toggle("pageFiller", "Ignore Filler Items", true),
                     toggle("closeWhenEmpty", "Close When Empty", true)),
 
-            module("autoArmor", "BAD AC", "AutoArmor", "Automatically equips the best available armor", false,
+            module("autoArmor", "Blatant", "AutoArmor", "Automatically equips the best available armor", false,
                     setting("delay", "Equip Delay", 0.0, 10.0, 1.0, " ticks"),
                     toggle("compareDurability", "Compare Durability", true)),
 
-            module("noSlow", "BAD AC", "NoSlow", "Prevents movement slowdowns from certain actions", true,
+            module("noSlow", "Blatant", "NoSlow", "Prevents movement slowdowns from certain actions", true,
                     toggle("items", "While Using Items", true),
                     toggle("webs", "Cobwebs", true),
                     toggle("soulSand", "Soul Sand", true),

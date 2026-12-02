@@ -13,6 +13,8 @@ public final class ModConfig {
     public boolean triggerBot = false;
     public boolean playerEsp = false;
     public boolean targetHud = true;
+ // The module list on screen (the "HUD" module under Visuals).
+ public boolean hud = true;
     public double aimRange = 4.5;
     public double aimStrength = 0.18;
     public double aimFov = 12.0;
@@ -27,6 +29,9 @@ public final class ModConfig {
     public float hudX = -1f;
     public float hudY = -1f;
     public boolean hudPositioned = false;
+ public float fpsX = -1f;
+ public float fpsY = -1f;
+ public boolean fpsPositioned = false;
     /** Last GUI state, restored the next time the menu is opened. */
     public String uiPage = "Combat";
     public String uiExpandedModules = "";
@@ -233,6 +238,7 @@ public final class ModConfig {
         triggerBot = Boolean.parseBoolean(p.getProperty("triggerBot", "false"));
         playerEsp = Boolean.parseBoolean(p.getProperty("playerEsp", "false"));
         targetHud = Boolean.parseBoolean(p.getProperty("targetHud", "true"));
+ hud = Boolean.parseBoolean(p.getProperty("hud", "true"));
         aimRange = Double.parseDouble(p.getProperty("aimRange", "4.5"));
         aimStrength = Double.parseDouble(p.getProperty("aimStrength", "0.18"));
         aimFov = Double.parseDouble(p.getProperty("aimFov", "12.0"));
@@ -251,6 +257,9 @@ public final class ModConfig {
         hudPositioned = Boolean.parseBoolean(p.getProperty("hudPositioned", "false"));
         hudX = Float.parseFloat(p.getProperty("hudX", "-1"));
         hudY = Float.parseFloat(p.getProperty("hudY", "-1"));
+ fpsPositioned = Boolean.parseBoolean(p.getProperty("fpsPositioned", "false"));
+ fpsX = Float.parseFloat(p.getProperty("fpsX", "-1"));
+ fpsY = Float.parseFloat(p.getProperty("fpsY", "-1"));
         uiPage = p.getProperty("uiPage", "Combat");
         uiExpandedModules = p.getProperty("uiExpandedModules", "");
         uiScroll = Double.parseDouble(p.getProperty("uiScroll", "0"));
@@ -306,6 +315,7 @@ public final class ModConfig {
         p.setProperty("triggerBot", Boolean.toString(triggerBot));
         p.setProperty("playerEsp", Boolean.toString(playerEsp));
         p.setProperty("targetHud", Boolean.toString(targetHud));
+ p.setProperty("hud", Boolean.toString(hud));
         p.setProperty("aimRange", Double.toString(aimRange));
         p.setProperty("aimStrength", Double.toString(aimStrength));
         p.setProperty("aimFov", Double.toString(aimFov));
@@ -318,6 +328,9 @@ public final class ModConfig {
         p.setProperty("hudPositioned", Boolean.toString(hudPositioned));
         p.setProperty("hudX", Float.toString(hudX));
         p.setProperty("hudY", Float.toString(hudY));
+ p.setProperty("fpsPositioned", Boolean.toString(fpsPositioned));
+ p.setProperty("fpsX", Float.toString(fpsX));
+ p.setProperty("fpsY", Float.toString(fpsY));
         p.setProperty("uiPage", uiPage);
         p.setProperty("uiExpandedModules", uiExpandedModules);
         p.setProperty("uiScroll", Double.toString(uiScroll));
@@ -335,7 +348,8 @@ public final class ModConfig {
     }
 
     private static boolean isLegacyModule(String id) {
-        return id.equals("aimAssist") || id.equals("triggerBot") || id.equals("playerEsp") || id.equals("targetHud");
+        return id.equals("aimAssist") || id.equals("triggerBot") || id.equals("playerEsp") || id.equals("targetHud")
+ || id.equals("hud");
     }
 
     public boolean moduleEnabled(String id) {
@@ -344,6 +358,7 @@ public final class ModConfig {
             case "triggerBot" -> triggerBot;
             case "playerEsp" -> playerEsp;
             case "targetHud" -> targetHud;
+ case "hud" -> hud;
             default -> extraModules.getOrDefault(id, false);
         };
     }
@@ -354,6 +369,7 @@ public final class ModConfig {
             case "triggerBot" -> triggerBot = enabled;
             case "playerEsp" -> playerEsp = enabled;
             case "targetHud" -> targetHud = enabled;
+ case "hud" -> hud = enabled;
             default -> extraModules.put(id, enabled);
         }
     }

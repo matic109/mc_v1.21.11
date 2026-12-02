@@ -38,6 +38,8 @@ public final class TriggerBot {
     private static long lateExtraMs;
     private static float cooldownRoll = 0.78F;
     private static int critWaitTicks;
+    /** Ticks the smart critical logic may hold an attack while the jump arc is rising. */
+    private static final int CRIT_HOLD_TICKS = 12;
 
     private enum Plan { NONE, EARLY, LATE, RANGE }
 
@@ -176,19 +178,32 @@ public final class TriggerBot {
         cooldownRoll = (float) percent / 100.0F;
     }
 
+    /**
+     * Smart criticals: vanilla only awards the bonus while genuinely falling, so the hit is held
+     * while the jump arc is still rising and released on the descending half. States where a
+     * critical can never happen no matter the timing (sprinting, water, ladders, riding, blind)
+     * are not delayed, because there is nothing to wait for.
+     */
     private static boolean critAllows(PlayerEntity player) {
         if (!"Smart".equals(choiceName("critTiming", "None"))) return true;
-        if (player.isOnGround() || player.isTouchingWater() || player.isClimbing() || player.hasVehicle()) {
+
+        if (player.isClimbing() || player.isTouchingWater() || player.hasVehicle()
+                || player.isSprinting() || player.hasStatusEffect(StatusEffects.BLINDNESS)) {
             critWaitTicks = 0;
             return true;
         }
-        boolean falling = player.fallDistance > 0.0F && player.getVelocity().y < 0.0
-                && !player.isSprinting() && !player.hasStatusEffect(StatusEffects.BLINDNESS);
-        if (falling) {
+
+        // The critical window itself: airborne, already losing height. The on-ground check keeps
+        // a stale fall distance from the landing tick from counting.
+        boolean descending = !player.isOnGround() && player.fallDistance > 0.0F
+                && player.getVelocity().y <= 0.0;
+        if (descending) {
             critWaitTicks = 0;
             return true;
         }
-        if (++critWaitTicks > 10) {
+
+        // Nothing to crit off yet: wait for the arc to turn over, but never stall a swing forever.
+        if (++critWaitTicks > CRIT_HOLD_TICKS) {
             critWaitTicks = 0;
             return true;
         }

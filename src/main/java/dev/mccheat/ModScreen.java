@@ -70,7 +70,7 @@ public final class ModScreen extends Screen {
     private static final String COMBAT_ALL = "All";
     private static final String[] COMBAT_TABS = {"All", "Sword", "Crystal", "Mace", "Other"};
     private static final int COMBAT_TABS_Y = 24;
-    private static final int COMBAT_TABS_H = 15;
+    private static final int COMBAT_TABS_H = 16;
     /** First grid row: below the header normally, below the sub-tab strip on Combat. */
     private static final int GRID_OFFSET = 26;
     private static final int COMBAT_GRID_OFFSET = COMBAT_TABS_Y + COMBAT_TABS_H + 5;
@@ -162,6 +162,106 @@ public final class ModScreen extends Screen {
             0xFF0A2C3A,
             0xFF040F16, 0xFF0D2C39, 0xFF2796B6,
             "cyan"
+        ),
+        new ThemeDef(
+            "Red", "Crimson Rush", "Scarlet Heat & Ember",
+            0xFFEF4444, 0x26EF4444,
+            0xFF1A0808, 0xFF080203,
+            0xFF330C0C, 0xFF0A0303,
+            0xFF471515,
+            0xFF2C0E0E,
+            0xFF100606, 0xFF2A1212, 0xFFB33A3A,
+            "red"
+        ),
+        new ThemeDef(
+            "Green", "Emerald Glow", "Fresh Mint & Forest",
+            0xFF22C55E, 0x2622C55E,
+            0xFF071510, 0xFF020805,
+            0xFF0C3320, 0xFF030A06,
+            0xFF154527,
+            0xFF0E2E1B,
+            0xFF061009, 0xFF12291A, 0xFF3BB66A,
+            "green"
+        ),
+        new ThemeDef(
+            "Blue", "Azure Wave", "Electric Blue & Ink",
+            0xFF3B82F6, 0x263B82F6,
+            0xFF081022, 0xFF02060E,
+            0xFF0D1F42, 0xFF030812,
+            0xFF162E5C,
+            0xFF0F2148,
+            0xFF060B16, 0xFF12233F, 0xFF3B6FD1,
+            "blue"
+        ),
+        new ThemeDef(
+            "Pink", "Bubblegum", "Soft Rose & Neon",
+            0xFFEC4899, 0x26EC4899,
+            0xFF190713, 0xFF070206,
+            0xFF350D24, 0xFF0A0308,
+            0xFF481533,
+            0xFF2C0E1F,
+            0xFF0F060B, 0xFF291120, 0xFFB63C80,
+            "pink"
+        ),
+        new ThemeDef(
+            "Yellow", "Golden Hour", "Warm Gold & Honey",
+            0xFFFACC15, 0x26FACC15,
+            0xFF171204, 0xFF070501,
+            0xFF33270A, 0xFF0A0702,
+            0xFF45350F,
+            0xFF2B2108,
+            0xFF0F0C03, 0xFF2A2109, 0xFFB89A1E,
+            "yellow"
+        ),
+        new ThemeDef(
+            "Mint", "Mint Frost", "Cool Teal & Sugar",
+            0xFF2DD4BF, 0x262DD4BF,
+            0xFF05130F, 0xFF010706,
+            0xFF0B2E29, 0xFF020908,
+            0xFF143D37,
+            0xFF0D2823,
+            0xFF050E0C, 0xFF112823, 0xFF2FA893,
+            "mint"
+        ),
+        new ThemeDef(
+            "Sky", "Skyline", "Daybreak Blue & Cloud",
+            0xFF38BDF8, 0x2638BDF8,
+            0xFF061420, 0xFF02070C,
+            0xFF0C2B3E, 0xFF030A10,
+            0xFF153A52,
+            0xFF0E2738,
+            0xFF050D14, 0xFF112838, 0xFF2E96C6,
+            "sky"
+        ),
+        new ThemeDef(
+            "Lime", "Lime Zest", "Acid Green & Citrus",
+            0xFFA3E635, 0x26A3E635,
+            0xFF101503, 0xFF040501,
+            0xFF24300B, 0xFF070902,
+            0xFF334312,
+            0xFF1F2A09,
+            0xFF0A0D03, 0xFF20280C, 0xFF86B32C,
+            "lime"
+        ),
+        new ThemeDef(
+            "Rose", "Rosewater", "Blush Pink & Petal",
+            0xFFFB7185, 0x26FB7185,
+            0xFF1A080C, 0xFF080204,
+            0xFF36101A, 0xFF0A0406,
+            0xFF491725,
+            0xFF2D0F18,
+            0xFF100608, 0xFF2A1319, 0xFFC44B5F,
+            "rose"
+        ),
+        new ThemeDef(
+            "Royal", "Royal Purple", "Deep Regal & Satin",
+            0xFF9333EA, 0x269333EA,
+            0xFF140823, 0xFF05020A,
+            0xFF2A1150, 0xFF080312,
+            0xFF381B66,
+            0xFF231043,
+            0xFF0A0515, 0xFF1E1030, 0xFF7A2CC4,
+            "royal"
         )
     );
 
@@ -177,7 +277,7 @@ public final class ModScreen extends Screen {
     }
 
     /** Category tab shared by every module in the BAD AC group. */
-    public static final String BAD_AC = "BAD AC";
+    public static final String BAD_AC = "Blatant";
     /** Module tab added for the Donut ports; keeps its own logo instead of a sprite icon. */
     public static final String DONUT = "Donut";
     private static final String[] MODULE_CATEGORIES = {
@@ -207,6 +307,8 @@ public final class ModScreen extends Screen {
     private ModuleCatalog.Module tooltipModule;
     private int tooltipX, tooltipY;
     private int configScroll;
+    /** Theme page grid scroll; the theme cards no longer fit in a single row. */
+    private int themeScroll;
     private float moduleScroll;
     private float targetScroll;
     private boolean isDraggingScrollbar;
@@ -407,7 +509,7 @@ public final class ModScreen extends Screen {
         } else if (page.equals("Configs")) {
             drawConfigs(ctx, mouseX, mouseY, theme);
         } else if (page.equals("Theme")) {
-            drawThemes(ctx, theme);
+            drawThemes(ctx, mouseX, mouseY, theme);
         } else {
             drawModuleGrid(ctx, mouseX, mouseY, theme);
         }
@@ -422,7 +524,7 @@ public final class ModScreen extends Screen {
 
         ctx.getMatrices().popMatrix();
 
-        // Draggable HUD preview: grab the "Matictf" block and move it anywhere.
+        // Draggable HUD preview: grab the FPS counter or the module list and move either anywhere.
         VisualModules.renderHudInScreen(ctx, MinecraftClient.getInstance());
     }
 
@@ -483,18 +585,18 @@ public final class ModScreen extends Screen {
             boolean hovered = inside(mouseX, mouseY, tabX, itemY, tabW, itemH);
 
             if (active) {
-                fillRoundRect(ctx, tabX, itemY, tabW, itemH, 6, theme.activePill);
-                drawRoundedOutline(ctx, tabX, itemY, tabW, itemH, 6, withAlpha(accent, 0.35));
-                fillRoundRect(ctx, tabX + 2, itemY + 3, 2, itemH - 6, 1, accent);
+                // Soft dark pill with fully rounded ends marks the active tab; no outline
+                fillRoundRect(ctx, tabX, itemY, tabW, itemH, itemH / 2.0, theme.activePill);
+                fillRoundRect(ctx, tabX + 3, itemY + 3, 2, itemH - 6, 1, accent);
             } else if (hovered) {
-                fillRoundRect(ctx, tabX, itemY, tabW, itemH, 6, 0x14FFFFFF);
+                fillRoundRect(ctx, tabX, itemY, tabW, itemH, itemH / 2.0, 0x14FFFFFF);
             }
 
             int iconColor = active ? accent : (hovered ? 0xFFFFFFFF : MUTED);
             int textColor = active ? accent : (hovered ? 0xFFFFFFFF : MUTED);
 
             if (DONUT.equals(cat)) {
-                drawIcon(ctx, ICON_DONUT, tabX + 7, itemY + 2, 11, 11, iconColor);
+                drawIcon(ctx, ICON_DONUT, tabX + 8, itemY + 2, 11, 11, iconColor);
             } else {
                 Identifier icon = switch (cat) {
                     case "Visuals" -> ICON_VISUALS;
@@ -502,9 +604,10 @@ public final class ModScreen extends Screen {
                     case BAD_AC -> ICON_BADAC;
                     default -> ICON_COMBAT;
                 };
-                drawIcon(ctx, icon, tabX + 7, itemY + 2, 11, 11, iconColor);
+                drawIcon(ctx, icon, tabX + 8, itemY + 2, 11, 11, iconColor);
             }
-            drawScaledText(ctx, cat, tabX + 22, itemY + 3.5f, 0.80f, textColor);
+            // Vertically centred: pill is 15px tall, scaled text is ~7.2px
+            drawScaledText(ctx, cat, tabX + 24, itemY + 3.9f, 0.80f, textColor);
 
             if (cat.equals("Visuals") || cat.equals("Combat") || cat.equals(BAD_AC) || DONUT.equals(cat)) {
                 int count = countActiveModulesInCategory(cat);
@@ -529,11 +632,11 @@ public final class ModScreen extends Screen {
             boolean hovered = inside(mouseX, mouseY, tabX, itemY, tabW, itemH);
 
             if (active) {
-                fillRoundRect(ctx, tabX, itemY, tabW, itemH, 6, theme.activePill);
-                drawRoundedOutline(ctx, tabX, itemY, tabW, itemH, 6, withAlpha(accent, 0.35));
-                fillRoundRect(ctx, tabX + 2, itemY + 3, 2, itemH - 6, 1, accent);
+                // Soft dark pill with fully rounded ends marks the active tab; no outline
+                fillRoundRect(ctx, tabX, itemY, tabW, itemH, itemH / 2.0, theme.activePill);
+                fillRoundRect(ctx, tabX + 3, itemY + 3, 2, itemH - 6, 1, accent);
             } else if (hovered) {
-                fillRoundRect(ctx, tabX, itemY, tabW, itemH, 6, 0x14FFFFFF);
+                fillRoundRect(ctx, tabX, itemY, tabW, itemH, itemH / 2.0, 0x14FFFFFF);
             }
 
             int iconColor = active ? accent : (hovered ? 0xFFFFFFFF : MUTED);
@@ -545,8 +648,9 @@ public final class ModScreen extends Screen {
                 default -> ICON_SETTINGS;
             };
 
-            drawIcon(ctx, icon, tabX + 7, itemY + 2, 11, 11, iconColor);
-            drawScaledText(ctx, cat, tabX + 22, itemY + 3.5f, 0.80f, textColor);
+            drawIcon(ctx, icon, tabX + 8, itemY + 2, 11, 11, iconColor);
+            // Vertically centred: pill is 15px tall, scaled text is ~7.2px
+            drawScaledText(ctx, cat, tabX + 24, itemY + 3.9f, 0.80f, textColor);
         }
 
         // User Profile Card at bottom (floating separately with black space)
@@ -774,7 +878,7 @@ public final class ModScreen extends Screen {
         fillRoundRect(ctx, stripX, stripY, gridW, COMBAT_TABS_H, 8, theme.cardBg);
         drawRoundedOutline(ctx, stripX, stripY, gridW, COMBAT_TABS_H, 8, theme.cardBorder);
 
-        float scale = 0.72f;
+        float scale = 0.80f;
         for (int i = 0; i < COMBAT_TABS.length; i++) {
             String tab = COMBAT_TABS[i];
             int[] box = combatTabBounds(i);
@@ -783,24 +887,24 @@ public final class ModScreen extends Screen {
             boolean hovered = inside(mouseX, mouseY, x, y, w, h);
 
             if (active) {
-                drawGlowCard(ctx, x, y, w, h, 6, 2, withAlpha(accent, 0.20));
-                fillRoundRect(ctx, x, y, w, h, 6, theme.activePill);
-                drawRoundedOutline(ctx, x, y, w, h, 6, withAlpha(accent, 0.55));
+                // Soft dark pill with fully rounded ends marks the active sub-tab; no outline
+                fillRoundRect(ctx, x, y, w, h, h / 2.0, theme.activePill);
             } else if (hovered) {
-                fillRoundRect(ctx, x, y, w, h, 6, 0x16FFFFFF);
+                fillRoundRect(ctx, x, y, w, h, h / 2.0, 0x16FFFFFF);
             }
 
             String label = fit(tab, (int)(w / scale));
             int textW = Math.round(textRenderer.getWidth(label) * scale);
             int textColor = active ? accent : (hovered ? WHITE : MUTED);
-            drawScaledText(ctx, label, x + (w - textW) / 2.0f, y + 2.0f, scale, textColor);
+            // Vertically centred: pill is 12px tall, scaled text is ~7.2px
+            drawScaledText(ctx, label, x + (w - textW) / 2.0f, y + 2.4f, scale, textColor);
         }
     }
 
     /** Evenly divided pill slots inside the sub-tab strip; leftover pixels stay spread out. */
     private int[] combatTabBounds(int index) {
         int pad = 2;
-        int gap = 2;
+        int gap = 4;
         int inner = gridW - pad * 2 - gap * (COMBAT_TABS.length - 1);
         int base = inner / COMBAT_TABS.length;
         int extra = inner % COMBAT_TABS.length;
@@ -932,16 +1036,16 @@ public final class ModScreen extends Screen {
 
             // Card surface: flat dark plate, accent only where it carries meaning
             if (isExpanded) {
-                fillRoundRectGradient(ctx, x, y, cardW, cardH, 7, theme.cardBg, theme.panelBot);
-                drawGlowCard(ctx, x, y, cardW, cardH, 7, 3, withAlpha(accent, 0.19));
-                drawRoundedOutline(ctx, x, y, cardW, cardH, 7, withAlpha(accent, 0.75));
+                fillRoundRectGradient(ctx, x, y, cardW, cardH, 8, theme.cardBg, theme.panelBot);
+                drawGlowCard(ctx, x, y, cardW, cardH, 8, 3, withAlpha(accent, 0.16));
+                drawRoundedOutline(ctx, x, y, cardW, cardH, 8, withAlpha(accent, 0.60));
             } else if (cardHovered) {
-                fillRoundRect(ctx, x, y, cardW, cardH, 7, lerpColor(theme.cardBg, accent, 0.10));
-                drawGlowCard(ctx, x, y, cardW, cardH, 7, 2, withAlpha(accent, 0.22));
-                drawRoundedOutline(ctx, x, y, cardW, cardH, 7, theme.cardHoverBorder);
+                fillRoundRect(ctx, x, y, cardW, cardH, 8, lerpColor(theme.cardBg, accent, 0.07));
+                drawGlowCard(ctx, x, y, cardW, cardH, 8, 2, withAlpha(accent, 0.16));
+                drawRoundedOutline(ctx, x, y, cardW, cardH, 8, withAlpha(accent, 0.55));
             } else {
-                fillRoundRect(ctx, x, y, cardW, cardH, 7, theme.cardBg);
-                drawRoundedOutline(ctx, x, y, cardW, cardH, 7, theme.cardBorder);
+                fillRoundRect(ctx, x, y, cardW, cardH, 8, theme.cardBg);
+                drawRoundedOutline(ctx, x, y, cardW, cardH, 8, theme.cardBorder);
             }
 
             // Module Title (scaled down to 0.80f so text is compact and switch stands out)
@@ -994,33 +1098,45 @@ public final class ModScreen extends Screen {
                 int[] keycap = drawKeycap(ctx, chipX, chipY, keyName, listening, accent);
                 keycapHits.put(module.id(), keycap);
 
+                // Hairline under the keybind row separates the header from the settings block
+                ctx.fill(x + 7, y + 29, x + cardW - 7, y + 30, 0x16FFFFFF);
+
                 // Chams: show the local skin tinted with the chosen outline color
                 if (module.id().equals("chams")) {
                     drawChamsPreview(ctx, x + 6, y + 31, cardW - 12, CHAMS_PREVIEW_H, mouseX, mouseY);
                 }
 
-                // Settings rows inside dropdown (scaled to 0.80f to match module names and keybinds)
+                // Settings block: inset plate so the settings read as their own clean section
                 float settingScale = 0.80f;
-                int curY = settingsStartY(module, y);
+                int rowsY = settingsStartY(module, y);
+                boolean hasSettingsPanel = !module.settings().isEmpty() || module.id().equals("chams");
+                if (hasSettingsPanel) {
+                    fillRoundRect(ctx, x + 5, rowsY - 1, cardW - 10, y + cardH - 5 - (rowsY - 1), 5, 0x0CFFFFFF);
+                }
+                int curY = rowsY;
                 for (List<ModuleCatalog.Setting> row : settingRows(module)) {
                     if (row.size() == 1 && row.get(0).isChoice()) {
                         ModuleCatalog.Setting setting = row.get(0);
                         double raw = AnticheatTestMod.CONFIG.getModuleSetting(module.id(), setting.key(), setting.initial());
-                        drawScaledText(ctx, setting.label(), x + 7, curY + 1.5f, settingScale, 0xFFD4CEE0);
                         String cycle = "< " + setting.optionName(raw) + " >";
                         int cycleW = Math.round(textRenderer.getWidth(cycle) * settingScale);
-                        drawScaledText(ctx, cycle, x + cardW - 7 - cycleW, curY + 1.5f, settingScale, accent);
+                        int cycChipW = cycleW + 10;
+                        int cycChipX = x + cardW - 9 - cycChipW;
+                        String label = fit(setting.label(), Math.max(10, (int) ((cycChipX - x - 16) / settingScale)));
+                        drawScaledText(ctx, label, x + 9, curY + 2.0f, settingScale, 0xFFB6AFC2);
+                        fillRoundRect(ctx, cycChipX, curY - 1, cycChipW, 11, 4, 0x14FFFFFF);
+                        drawRoundedOutline(ctx, cycChipX, curY - 1, cycChipW, 11, 4, 0x24FFFFFF);
+                        drawScaledText(ctx, cycle, cycChipX + 5, curY + 1.5f, settingScale, accent);
                         if (module.id().equals("chams") && setting.key().equals("color")) {
-                            int dotX = x + cardW - 12 - cycleW;
-                            drawCircleGlow(ctx, dotX, curY + 4, 4, 0x88000000 | Chams.rgb());
-                            drawCircle(ctx, dotX, curY + 4, 2, 0xFF000000 | Chams.rgb());
+                            drawCircleGlow(ctx, cycChipX - 7, curY + 4, 4, 0x88000000 | Chams.rgb());
+                            drawCircle(ctx, cycChipX - 7, curY + 4, 2, 0xFF000000 | Chams.rgb());
                         }
                         curY += 14;
                     } else if (row.size() == 1 && row.get(0).isBoolean()) {
                         ModuleCatalog.Setting setting = row.get(0);
                         boolean val = AnticheatTestMod.CONFIG.moduleBoolSetting(module.id(), setting.key(), setting.initial() > 0.5);
-                        String sLabel = fit(setting.label(), (int)((cardW - 38) / settingScale));
-                        drawScaledText(ctx, sLabel, x + 7, curY + 1.5f, settingScale, 0xFFD4CEE0);
+                        String sLabel = fit(setting.label(), (int) ((cardW - 42) / settingScale));
+                        drawScaledText(ctx, sLabel, x + 9, curY + 2.0f, settingScale, 0xFFB6AFC2);
                         int sswX = x + cardW - 23, sswY = curY;
                         drawSmallSwitch(ctx, sswX, sswY, val, accent);
                         curY += 14;
@@ -1035,27 +1151,44 @@ public final class ModScreen extends Screen {
                             int barY = curY + 9;
                             int barW = count == 1 ? cardW - 14 : cellW;
 
-                            String sText = settingRowText(setting, valStr, (int)(barW / settingScale));
-                            drawScaledText(ctx, sText, barX, curY + 0.5f, settingScale, 0xFFABA5B9);
+                            if (count == 1) {
+                                // Label left, live value right in the accent colour
+                                String label = fit(setting.label(), Math.max(10, (int) ((barW - 34) / settingScale)));
+                                drawScaledText(ctx, label, barX, curY + 1.0f, settingScale, 0xFFA69EB3);
+                                int valW = Math.round(textRenderer.getWidth(valStr) * settingScale);
+                                drawScaledText(ctx, valStr, barX + barW - valW, curY + 1.0f, settingScale, accent);
+                            } else {
+                                String sText = settingRowText(setting, valStr, (int) (barW / settingScale));
+                                drawScaledText(ctx, sText, barX, curY + 0.5f, settingScale, 0xFFABA5B9);
+                            }
 
                             double t = Math.max(0.0, Math.min(1.0, (val - setting.min()) / (setting.max() - setting.min())));
-                            int fillW = (int)(barW * t);
+                            int fillW = (int) (barW * t);
 
-                            fillRoundRect(ctx, barX, barY, barW, 2, 1, TRACK);
-                            if (fillW > 0) fillRoundRect(ctx, barX, barY, fillW, 2, 1, accent);
+                            // Rounded slider track with an accent fill and a soft glowing knob
+                            fillRoundRect(ctx, barX, barY, barW, 3, 1.5, 0x2AFFFFFF);
+                            if (fillW >= 3) {
+                                fillRoundRect(ctx, barX, barY, fillW, 3, 1.5, accent);
+                            } else if (fillW > 0) {
+                                ctx.fill(barX, barY, barX + fillW, barY + 3, accent);
+                            }
 
                             int thumbX = barX + fillW;
                             int thumbY = barY + 1;
-                            drawCircleGlow(ctx, thumbX, thumbY, 3, withAlpha(accent, 0.35));
-                            drawCircle(ctx, thumbX, thumbY, 2.5f, WHITE);
+                            drawCircleGlow(ctx, thumbX, thumbY, 4, withAlpha(accent, 0.35));
+                            drawCircle(ctx, thumbX, thumbY, 2.8f, WHITE);
                         }
                         curY += 17;
                     }
                 }
 
                 if (!module.settings().isEmpty()) {
-                    boolean resetHovered = inside(mouseX, mouseY, x + cardW - 34, curY + 1, 28, 11);
-                    drawScaledText(ctx, "Reset", x + cardW - 30, curY + 2.0f, settingScale, resetHovered ? WHITE : 0xFF8A849C);
+                    // Reset chip tucked into the corner of the settings plate
+                    boolean resetHovered = inside(mouseX, mouseY, x + cardW - 38, curY - 1, 34, 13);
+                    fillRoundRect(ctx, x + cardW - 38, curY - 1, 34, 12, 4, resetHovered ? 0x22FFFFFF : 0x10FFFFFF);
+                    drawRoundedOutline(ctx, x + cardW - 38, curY - 1, 34, 12, 4, resetHovered ? withAlpha(accent, 0.55) : 0x1EFFFFFF);
+                    int rW = Math.round(textRenderer.getWidth("Reset") * settingScale);
+                    drawScaledText(ctx, "Reset", x + cardW - 38 + (34 - rW) / 2.0f, curY + 1.5f, settingScale, resetHovered ? WHITE : 0xFFA69EB3);
                     curY += 13;
                 }
             }
@@ -1103,10 +1236,9 @@ public final class ModScreen extends Screen {
         int chipW = Math.max(13, textW + 7);
         int chipH = 10;
 
-        fillRoundRect(ctx, x, y, chipW, chipH, 3, listening ? currentTheme().activePill : CHIP_BG);
-        fillRoundRect(ctx, x + 1, y + 1, chipW - 2, 3, 2, listening ? 0x1FFFFFFF : 0x12FFFFFF);
-        drawRoundedOutline(ctx, x, y, chipW, chipH, 3,
-                listening ? accentColor : (hasLabel ? CHIP_BORDER : 0x1CFFFFFF));
+        fillRoundRect(ctx, x, y, chipW, chipH, 4, listening ? currentTheme().activePill : 0x14FFFFFF);
+        drawRoundedOutline(ctx, x, y, chipW, chipH, 4,
+                listening ? accentColor : (hasLabel ? 0x26FFFFFF : 0x1CFFFFFF));
 
         if (hasLabel || listening) {
             drawScaledText(ctx, text, x + (chipW - textW) / 2.0f, y + 2.0f, kScale, listening ? accentColor : WHITE);
@@ -1148,8 +1280,8 @@ public final class ModScreen extends Screen {
         int rowY = y + 22;
         int rowW = contentW - 20;
         boolean listening = waitingForGuiBind;
-        fillRoundRect(ctx, contentX + 10, rowY, rowW, 23, 4, listening ? theme.activePill : theme.cardBg);
-        drawRoundedOutline(ctx, contentX + 10, rowY, rowW, 23, 4, listening ? accent : theme.cardBorder);
+        fillRoundRect(ctx, contentX + 10, rowY, rowW, 23, 6, listening ? theme.activePill : theme.cardBg);
+        drawRoundedOutline(ctx, contentX + 10, rowY, rowW, 23, 6, listening ? accent : theme.cardBorder);
         drawScaledText(ctx, "GUI Open Key", contentX + 18, rowY + 7.5f, 0.80f, WHITE);
         String keyLabel = keyName(AnticheatTestMod.CONFIG.guiKey);
         String shownLabel = listening ? "..." : keyLabel;
@@ -1163,8 +1295,8 @@ public final class ModScreen extends Screen {
         drawInfoRow(ctx, contentX + 10, rowY + 56, contentW - 20, "Logging", "Active", theme);
 
         int btnX = contentX + 10, btnY = rowY + 90;
-        fillRoundRect(ctx, btnX, btnY, 90, 18, 4, CHIP_BG);
-        drawRoundedOutline(ctx, btnX, btnY, 90, 18, 4, accent);
+        fillRoundRect(ctx, btnX, btnY, 90, 18, 6, CHIP_BG);
+        drawRoundedOutline(ctx, btnX, btnY, 90, 18, 6, accent);
         float bScale = 0.80f;
         int bTextW = Math.round(textRenderer.getWidth("Reset Defaults") * bScale);
         drawScaledText(ctx, "Reset Defaults", btnX + (90 - bTextW) / 2f, btnY + 4.5f, bScale, accent);
@@ -1249,25 +1381,45 @@ public final class ModScreen extends Screen {
         }
     }
 
-    private void drawThemes(DrawContext ctx, ThemeDef curTheme) {
+    /** Layout shared by the theme grid renderer and its click/scroll handlers. */
+    private int themeCardW() {
+        int cols = 3, gap = 6;
+        return (contentW - 20 - (cols - 1) * gap) / cols;
+    }
+
+    private int themesViewTop() { return panelY + 32 + 21; }
+
+    private int themesViewBottom() { return panelY + panelH - 8; }
+
+    private int themesMaxScroll() {
+        int cols = 3, gap = 6, cardH = 78;
+        int rows = (THEMES.size() + cols - 1) / cols;
+        int totalH = rows * (cardH + gap) - gap;
+        return Math.max(0, totalH - (themesViewBottom() - themesViewTop()));
+    }
+
+    private void drawThemes(DrawContext ctx, int mouseX, int mouseY, ThemeDef curTheme) {
         int y = panelY + 32;
         drawScaledText(ctx, "Themes", contentX + 10, y, 0.85f, curTheme.accent);
         drawScaledText(ctx, "Atmospheric gradient & accent palettes", contentX + 10, y + 9f, 0.75f, MUTED);
 
-        int startY = y + 21;
-        int cols = 3;
-        int gap = 6;
-        int cardW = (contentW - 20 - (cols - 1) * gap) / cols;
-        int cardH = 78;
+        int cols = 3, gap = 6, cardH = 78;
+        int cardW = themeCardW();
+        int startY = themesViewTop();
+        themeScroll = Math.max(0, Math.min(themeScroll, themesMaxScroll()));
 
+        ctx.enableScissor(contentX + 4, startY, contentX + contentW - 4, themesViewBottom());
         for (int i = 0; i < THEMES.size(); i++) {
             ThemeDef t = THEMES.get(i);
-            int cx = contentX + 10 + i * (cardW + gap);
-            int cy = startY;
+            int col = i % cols, row = i / cols;
+            int cx = contentX + 10 + col * (cardW + gap);
+            int cy = startY + row * (cardH + gap) - themeScroll;
+            if (cy + cardH < startY || cy > themesViewBottom()) continue;
             boolean selected = curTheme.id.equalsIgnoreCase(t.id);
+            boolean hovered = inside(mouseX, mouseY, cx, cy, cardW, cardH);
 
             fillRoundRectGradient(ctx, cx, cy, cardW, cardH, 6, t.panelTop, t.panelBot);
-            drawRoundedOutline(ctx, cx, cy, cardW, cardH, 6, selected ? t.accent : t.cardBorder);
+            drawRoundedOutline(ctx, cx, cy, cardW, cardH, 6, selected ? t.accent : (hovered ? t.cardHoverBorder : t.cardBorder));
 
             fillRoundRect(ctx, cx + 4, cy + 4, cardW - 8, 24, 4, t.panelTop);
             drawRoundedOutline(ctx, cx + 4, cy + 4, cardW - 8, 24, 4, t.cardBorder);
@@ -1289,6 +1441,18 @@ public final class ModScreen extends Screen {
             int labelW = Math.round(textRenderer.getWidth(label) * 0.75f);
             drawScaledText(ctx, label, pillX + (pillW - labelW) / 2f, pillY + 2.5f, 0.75f, selected ? t.accent : 0xFF8B919D);
         }
+        ctx.disableScissor();
+
+        int maxScroll = themesMaxScroll();
+        if (maxScroll > 0) {
+            int trackH = themesViewBottom() - startY;
+            int trackX = contentX + contentW - 5;
+            fillRoundRect(ctx, trackX, startY, 2, trackH, 2, HAIRLINE);
+            int rows = (THEMES.size() + cols - 1) / cols;
+            int thumbH = Math.max(10, (int) ((float) trackH / (rows * (cardH + gap) - gap) * trackH));
+            int thumbY = startY + (int) ((float) themeScroll / maxScroll * (trackH - thumbH));
+            fillRoundRect(ctx, trackX, thumbY, 2, thumbH, 2, curTheme.accent);
+        }
     }
 
     private void drawSocials(DrawContext ctx, ThemeDef theme) {
@@ -1305,8 +1469,8 @@ public final class ModScreen extends Screen {
     }
 
     private void drawInfoRow(DrawContext ctx, int x, int y, int w, String title, String val, ThemeDef theme) {
-        fillRoundRect(ctx, x, y, w, 23, 4, theme.cardBg);
-        drawRoundedOutline(ctx, x, y, w, 23, 4, theme.cardBorder);
+        fillRoundRect(ctx, x, y, w, 23, 6, theme.cardBg);
+        drawRoundedOutline(ctx, x, y, w, 23, 6, theme.cardBorder);
         float scale = 0.80f;
         drawScaledText(ctx, title, x + 8, y + 7.5f, scale, WHITE);
         int valW = Math.round(textRenderer.getWidth(val) * scale);
@@ -1432,6 +1596,28 @@ public final class ModScreen extends Screen {
         }
     }
 
+    /** Crisp 1px border with softly stepped corners; used for the active tab pills. */
+    private void drawHairlineOutline(DrawContext ctx, int x, int y, int w, int h, int color) {
+        if (w <= 0 || h <= 0 || ((color >>> 24) & 0xFF) == 0) return;
+        if (w <= 4 || h <= 4) {
+            ctx.fill(x, y, x + w, y + 1, color);
+            ctx.fill(x, y + h - 1, x + w, y + h, color);
+            ctx.fill(x, y + 1, x + 1, y + h - 1, color);
+            ctx.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+            return;
+        }
+        // Straight edges, inset so the 1px corner steps round them off
+        ctx.fill(x + 2, y, x + w - 2, y + 1, color);
+        ctx.fill(x + 2, y + h - 1, x + w - 2, y + h, color);
+        ctx.fill(x, y + 2, x + 1, y + h - 2, color);
+        ctx.fill(x + w - 1, y + 2, x + w, y + h - 2, color);
+        // Single corner pixels keep the pill shape without a thick ring
+        ctx.fill(x + 1, y + 1, x + 2, y + 2, color);
+        ctx.fill(x + w - 2, y + 1, x + w - 1, y + 2, color);
+        ctx.fill(x + 1, y + h - 2, x + 2, y + h - 1, color);
+        ctx.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, color);
+    }
+
     private void drawRoundedOutline(DrawContext ctx, int x, int y, int w, int h, double radius, int color) {
         if (w <= 0 || h <= 0 || ((color >>> 24) & 0xFF) == 0) return;
         if (w <= 2 || h <= 2 || radius < 1.0) {
@@ -1524,7 +1710,8 @@ public final class ModScreen extends Screen {
         int textW = Math.round(textRenderer.getWidth(tooltipModule.name()) * 0.80f);
         for (String line : lines) textW = Math.max(textW, Math.round(textRenderer.getWidth(line) * bodyScale));
         int w = Math.max(60, textW + 12);
-        int h = 15 + lines.size() * 9 + 3;
+        // Extra room below the description when the "Risky module" line is shown
+        int h = 15 + lines.size() * 9 + 3 + (tooltipModule.risky() ? 8 : 0);
 
         int x = tooltipX + 6;
         int y = tooltipY;
@@ -1542,7 +1729,8 @@ public final class ModScreen extends Screen {
             lineY += 9;
         }
         if (tooltipModule.risky()) {
-            drawScaledText(ctx, "Risky module", x + 6, lineY - 1, 0.68f, 0xFFEF4444);
+            // Clear gap between the description and the risk warning
+            drawScaledText(ctx, "Risky module", x + 6, lineY + 1, 0.68f, 0xFFEF4444);
         }
     }
 
@@ -1605,6 +1793,13 @@ public final class ModScreen extends Screen {
                 return true;
             }
         }
+        if (page.equals("Theme")) {
+            int max = themesMaxScroll();
+            if (max > 0) {
+                themeScroll = Math.max(0, Math.min(themeScroll - (int) Math.signum(verticalAmount) * 39, max));
+                return true;
+            }
+        }
         if (!page.equals("Settings") && !page.equals("Configs") && !page.equals("Theme")) {
             List<ModuleCatalog.Module> modules = filteredModules(page);
             int maxScroll = computeMaxScroll(modules);
@@ -1639,7 +1834,7 @@ public final class ModScreen extends Screen {
             return true;
         }
 
-        // 0. Draggable HUD block
+        // 0. Draggable HUD: FPS counter first, then the module list
         if (VisualModules.hudMouseClicked(mx, my)) return true;
 
         // 0b. Config name field
@@ -1847,7 +2042,7 @@ public final class ModScreen extends Screen {
                             }
                         }
                         if (!module.settings().isEmpty()) {
-                            if (inside(mx, my, x + cardW - 34, curY + 1, 28, 11)) {
+                            if (inside(mx, my, x + cardW - 38, curY - 1, 34, 13)) {
                                 for (ModuleCatalog.Setting s : module.settings()) {
                                     AnticheatTestMod.CONFIG.setModuleSetting(module.id(), s.key(), s.initial());
                                 }
@@ -2004,16 +2199,15 @@ public final class ModScreen extends Screen {
     }
 
     private void handleThemeClick(double mx, double my) {
-        int y = panelY + 32;
-        int startY = y + 21;
+        int startY = themesViewTop();
         int cols = 3;
         int gap = 6;
-        int cardW = (contentW - 20 - (cols - 1) * gap) / cols;
+        int cardW = themeCardW();
         int cardH = 78;
 
         for (int i = 0; i < THEMES.size(); i++) {
-            int cx = contentX + 10 + i * (cardW + gap);
-            int cy = startY;
+            int cx = contentX + 10 + (i % cols) * (cardW + gap);
+            int cy = startY + (i / cols) * (cardH + gap) - themeScroll;
             if (inside(mx, my, cx, cy, cardW, cardH)) {
                 AnticheatTestMod.CONFIG.theme = THEMES.get(i).id;
                 AnticheatTestMod.CONFIG.save();
