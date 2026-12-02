@@ -2,6 +2,8 @@
 
 A client-side Fabric mod for Minecraft Java Edition **1.21.11**. Open the in-game interface with **Right Shift** to browse modules, adjust their settings, and manage the client configuration.
 
+![Matictf Client GUI](gui_preview.png)
+
 ## Modules
 
 The module list below reflects the categories and names currently registered in the in-game GUI. Some modules may be experimental or may not work on every server.
