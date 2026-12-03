@@ -61,7 +61,7 @@ The module list below reflects the categories and names currently registered in 
 * Scaffold
 * X-Ray
 
-### BAD AC
+### Blatant
 
 * KillAura
 * Fly
@@ -89,7 +89,7 @@ The module list below reflects the categories and names currently registered in 
 ## Interface and controls
 
 * Press **Right Shift** to open or close the GUI.
-* Choose **Combat**, **Visuals**, **Misc**, or **BAD AC** in the sidebar to view that category.
+* Choose **Combat**, **Visuals**, **Misc**, or **Blatant** in the sidebar to view that category.
 * Use the search field to find modules.
 * Click a module's switch to enable or disable it.
 * Right-click a module card (or use its information control) to expand its settings. Adjust switches and sliders in the expanded panel.
