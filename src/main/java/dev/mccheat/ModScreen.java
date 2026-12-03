@@ -1356,18 +1356,26 @@ public final class ModScreen extends Screen {
             drawIcon(ctx, ICON_COMMAND, contentX + 16, y + 4, 10, 10, selected ? accent : 0xFF8B919D);
             drawScaledText(ctx, fit(name, contentW - 118), contentX + 30, y + 5f, 0.80f, selected ? WHITE : 0xFFD4CEE0);
 
-            if (selected) {
-                int tagX = contentX + contentW - 58;
-                fillRoundRect(ctx, tagX, y + 5, 30, 8, 3, theme.activePill);
-                drawRoundedOutline(ctx, tagX, y + 5, 30, 8, 3, accent);
-                drawScaledText(ctx, "ACTIVE", tagX + 3.5f, y + 5.5f, 0.66f, accent);
-            }
-
             int delX = contentX + contentW - 24;
             boolean delHovered = mouseX >= delX && mouseX <= delX + 12 && mouseY >= y + 3 && mouseY <= y + 15;
             fillRoundRect(ctx, delX, y + 3, 12, 12, 3, delHovered ? 0x24FF4D6D : 0x14FF4D6D);
             drawRoundedOutline(ctx, delX, y + 3, 12, 12, 3, 0x33FF4D6D);
             drawScaledText(ctx, "x", delX + 3.6f, y + 4.4f, 0.72f, 0xFFFF8A9E);
+
+            if (selected) {
+                String label = "ACTIVE";
+                float labelScale = 0.66f;
+                float labelWidth = textRenderer.getWidth(label) * labelScale;
+                int badgeWidth = (int) Math.ceil(labelWidth) + 8;
+                int badgeHeight = 10;
+                int badgeGap = 6;
+                int tagX = delX - badgeGap - badgeWidth;
+                int tagY = y + (18 - badgeHeight) / 2;
+                fillRoundRect(ctx, tagX, tagY, badgeWidth, badgeHeight, badgeHeight / 2.0f, theme.activePill);
+                drawRoundedOutline(ctx, tagX, tagY, badgeWidth, badgeHeight, badgeHeight / 2.0f, accent);
+                float labelY = tagY + (badgeHeight - labelScale * textRenderer.fontHeight) / 2.0f;
+                drawScaledText(ctx, label, tagX + (badgeWidth - labelWidth) / 2.0f, labelY, labelScale, accent);
+            }
         }
         ctx.disableScissor();
 
