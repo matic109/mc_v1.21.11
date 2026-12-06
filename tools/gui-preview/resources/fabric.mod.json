@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "matictf_gui_preview",
+  "version": "1.0.0",
+  "name": "Matictf GUI development preview",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.mccheat.preview.GuiPreview"] }
+}

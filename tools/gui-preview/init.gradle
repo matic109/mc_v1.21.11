@@ -1,0 +1,24 @@
+// Development-only Fabric entrypoint. Never included by a normal build.
+allprojects {
+    afterEvaluate { previewProject ->
+        if (!previewProject.plugins.hasPlugin('fabric-loom')) return
+
+        def previewSources = previewProject.sourceSets.create('guiPreview')
+        previewSources.java.srcDir(previewProject.file('tools/gui-preview/java'))
+        previewSources.resources.srcDir(previewProject.file('tools/gui-preview/resources'))
+        previewSources.compileClasspath += previewProject.sourceSets.main.output + previewProject.sourceSets.main.compileClasspath
+        previewSources.runtimeClasspath += previewProject.sourceSets.main.output + previewProject.sourceSets.main.runtimeClasspath
+
+        previewProject.loom.mods.maybeCreate('anticheat_test').sourceSet(previewProject.sourceSets.main)
+        previewProject.loom.mods.create('matictf_gui_preview') {
+            sourceSet(previewSources)
+        }
+        previewProject.loom.runs.create('guiPreview') {
+            client()
+            source(previewSources)
+            runDir('build/gui-preview/run')
+            programArgs('--width', '1920', '--height', '1080', '--username', 'Player')
+            vmArg('-Dmatictf.preview.output=' + previewProject.file('build/visual-check/iteration-' + (previewProject.findProperty('previewIteration') ?: '01')).absolutePath)
+        }
+    }
+}

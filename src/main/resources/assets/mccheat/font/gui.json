@@ -1,0 +1,12 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "mccheat:inter-semibold.ttf",
+      "size": 7.5,
+      "oversample": 2.4,
+      "shift": [0.0, 1.0]
+    },
+    { "type": "reference", "id": "minecraft:default" }
+  ]
+}

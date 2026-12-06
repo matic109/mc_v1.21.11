@@ -19,7 +19,8 @@
     "MinecraftClientAccessor",
     "MinecraftClientMixin",
     "PlayerEntityMixin",
-    "TickManagerMixin"
+    "TickManagerMixin",
+    "TextRendererAccessor"
   ],
   "injectors": { "defaultRequire": 1 }
 }

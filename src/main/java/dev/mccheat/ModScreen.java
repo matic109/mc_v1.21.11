@@ -2,6 +2,10 @@ package dev.mccheat;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.font.EffectGlyph;
+import net.minecraft.client.font.GlyphProvider;
+import net.minecraft.client.font.TextRenderer;
+import dev.mccheat.mixin.TextRendererAccessor;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -17,6 +21,8 @@ import net.minecraft.client.texture.TextureManager;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.text.Text;
+import net.minecraft.text.Style;
+import net.minecraft.text.StyleSpriteSource;
 import net.minecraft.util.AssetInfo;
 import net.minecraft.util.Identifier;
 import org.joml.Quaternionf;
@@ -36,11 +42,10 @@ public final class ModScreen extends Screen {
     private static final Identifier ICON_CONFIGS = Identifier.of("mccheat", "textures/gui/icon_configs.png");
     private static final Identifier ICON_THEME = Identifier.of("mccheat", "textures/gui/icon_theme.png");
     private static final Identifier ICON_SOCIALS = Identifier.of("mccheat", "textures/gui/icon_socials.png");
-    /** Donut tab mark, traced from the brand artwork and reduced to the 32x32 icon grid. */
-    private static final Identifier ICON_DONUT = Identifier.of("mccheat", "textures/gui/icon_donut.png");
+    /** Reuse the supplied reference icon without resampling or editing its pixels. */
+    private static final Identifier ICON_DONUT = Identifier.of("mccheat", "textures/gui/icon_donutsmp.png");
 
     private static final Identifier ICON_SEARCH = Identifier.of("mccheat", "textures/gui/icon_search.png");
-    private static final Identifier ICON_INFO = Identifier.of("mccheat", "textures/gui/icon_info.png");
     private static final Identifier ICON_RISK = Identifier.of("mccheat", "textures/gui/icon_risk.png");
     private static final Identifier ICON_BADAC = Identifier.of("mccheat", "textures/gui/icon_badac.png");
     private static final Identifier ICON_COMMAND = Identifier.of("mccheat", "textures/gui/icon_command.png");
@@ -48,14 +53,19 @@ public final class ModScreen extends Screen {
     private static final Identifier TEX_CIRCLE = Identifier.of("mccheat", "textures/gui/circle.png");
     private static final Identifier TEX_CIRCLE_GLOW = Identifier.of("mccheat", "textures/gui/circle_glow.png");
     private static final Identifier TEX_ROUNDED_BOX = Identifier.of("mccheat", "textures/gui/rounded_box.png");
-    private static final Identifier TEX_ROUNDED_OUTLINE = Identifier.of("mccheat", "textures/gui/rounded_outline_thin.png");
     private static final Identifier TEX_CARD_GLOW = Identifier.of("mccheat", "textures/gui/card_glow.png");
-    private static final Identifier TEX_SWITCH_OFF = Identifier.of("mccheat", "textures/gui/switch_off.png");
+    private static final Identifier CLIENT_LOGO = Identifier.of("mccheat", "textures/gui/logo_mark.png");
     /** Stored keybind code for mouse buttons; keyboard binds are stored as plain key codes. */
     public static final int MOUSE_BIND_BASE = 1000;
-    private static final int WHITE = 0xFFFFFFFF;
-    private static final int MUTED = 0xFF8E8A9C;
-    private static final int DARK_MUTED = 0xFF6C6779;
+    private static final int WHITE = 0xFFE9EAEC;
+    private static final int MUTED = 0xFF85898F;
+    private static final int DARK_MUTED = 0xFF62676D;
+    private static final int SECTION_LABEL = 0xFF9A9FA5;
+    private static final Style GUI_STYLE = Style.EMPTY.withFont(
+            new StyleSpriteSource.Font(Identifier.of("mccheat", "gui")));
+    private static final StyleSpriteSource.Font INPUT_FONT =
+            new StyleSpriteSource.Font(Identifier.of("mccheat", "gui_input"));
+    private static final Style INPUT_STYLE = Style.EMPTY.withFont(INPUT_FONT);
     /** Neutral translucent layers keep the menu calm instead of tinting every surface. */
     private static final int TRACK = 0x1FFFFFFF;
     private static final int CHIP_BG = 0x12FFFFFF;
@@ -63,7 +73,14 @@ public final class ModScreen extends Screen {
     private static final int HAIRLINE = 0x1FFFFFFF;
     /** Offset of the GENERAL header; leaves room for the fourth MODULES tab. */
     /** Five module tabs now sit above GENERAL, so the divider moved down one row. */
-    private static final int GENERAL_HEADER_OFFSET = 142;
+    private static final int GENERAL_HEADER_OFFSET = 136;
+    private static final int SIDEBAR_TAB_Y = 44;
+    private static final int SIDEBAR_TAB_H = 12;
+    private static final int SIDEBAR_TAB_INSET = 5;
+    private static final float SECTION_LABEL_SCALE = 0.70f;
+    private static final float SIDEBAR_ICON_SIZE = 32.0f / 3.0f;
+    private static final int SIDEBAR_TEXT_INSET = 21;
+    private static final int SEARCH_TEXT_INSET = 16;
     /** Window height; the Combat page uses the extra row for its sub-tabs instead of squeezing cards. */
     private static final int PANEL_HEIGHT = 248;
     /** Combat sub-tabs: a browse filter that exists on the Combat page only. */
@@ -110,9 +127,16 @@ public final class ModScreen extends Screen {
             Map.entry("instaCart", "Other"),
             Map.entry("blink", "Other")
     );
-    private static final int CARD_GAP_V = 6;
-    private static final int CARD_GAP_H = 7;
-    private static final int TAB_GAP = 4;
+    private static final int CARD_GAP_V = 3;
+    private static final int CARD_GAP_H = 3;
+    private static final int TAB_GAP = 1;
+    private static final int SETTINGS_PANEL_INSET = 5;
+    private static final int SETTINGS_CONTENT_INSET = 10;
+    private static final int SETTINGS_SLIDER_INSET = SETTINGS_CONTENT_INSET + 3;
+    private static final int SETTINGS_ROWS_OFFSET = 35;
+    private static final int RESET_BUTTON_W = 34;
+    private static final int RESET_BUTTON_H = 12;
+    private static final int RESET_BUTTON_GAP = 4;
 
     public record ThemeDef(
         String id,
@@ -130,7 +154,20 @@ public final class ModScreen extends Screen {
         int cardBorder,
         int cardHoverBorder,
         String texSuffix
-    ) {}
+    ) {
+        public ThemeDef {
+            // Themes retain their accents; the reference uses neutral surfaces throughout.
+            panelTop = 0xFF111417;
+            panelBot = 0xFF101215;
+            sidebarTop = 0xFF0C0F11;
+            sidebarBot = 0xFF0B0E10;
+            panelBorder = 0xFF23282D;
+            activePill = 0xFF27231F;
+            cardBg = 0xFF121519;
+            cardBorder = 0xFF252A30;
+            cardHoverBorder = 0xFF41464D;
+        }
+    }
 
     public static final List<ThemeDef> THEMES = List.of(
         new ThemeDef(
@@ -145,7 +182,7 @@ public final class ModScreen extends Screen {
         ),
         new ThemeDef(
             "Orange", "Sunset Orange", "Warm Amber & Sunset",
-            0xFFFF7A33, 0x24FF7A33,
+            0xFFFF7300, 0x24FF7300,
             0xFF1B0C05, 0xFF0A0402,
             0xFF321309, 0xFF0B0503,
             0xFF452310,
@@ -291,6 +328,7 @@ public final class ModScreen extends Screen {
     private int contentX, contentY, contentW, contentH;
     private int gridX, gridY, gridW, gridH;
     private TextFieldWidget searchField;
+    private TextRenderer inputTextRenderer;
     private int searchX, searchY, searchW, searchH;
     private String waitingForBindModuleId;
     /** True while the Settings page is waiting for the next key press to become the menu key. */
@@ -346,32 +384,34 @@ public final class ModScreen extends Screen {
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
 
-        sidebarW = 96;
-        gapBetweenPanels = 6; // Black space separating sidebar from main content panel!
+        sidebarW = 82;
+        gapBetweenPanels = 4;
 
         contentX = panelX + sidebarW + gapBetweenPanels;
         contentY = panelY;
         contentW = panelW - sidebarW - gapBetweenPanels;
         contentH = panelH;
 
-        gridX = contentX + 6;
-        gridW = contentW - 12;
+        gridX = contentX;
+        gridW = contentW;
         updateGridGeometry();
 
-        searchW = 98;
-        searchH = 15;
-        searchX = contentX + contentW - searchW - 8;
-        searchY = panelY + 5;
+        searchW = 100;
+        searchH = 13;
+        searchX = contentX + contentW - searchW - 5;
+        searchY = panelY + 4;
 
-        int textStartX = searchX + 18;
-        int textW = searchW - 50;
-        searchField = new TextFieldWidget(textRenderer, textStartX, searchY + 3,
+        int textStartX = searchX + SEARCH_TEXT_INSET;
+        int textW = searchW - SEARCH_TEXT_INSET - hintKeycapWidth("Ctrl K") - 8;
+        if (inputTextRenderer == null) inputTextRenderer = createInputTextRenderer();
+        searchField = new TextFieldWidget(inputTextRenderer, textStartX, searchY,
                 textW, 10, Text.literal(""));
         searchField.setCentered(false);
         searchField.setTextShadow(false);
         searchField.setPlaceholder(Text.literal(""));
         searchField.setDrawsBackground(false);
         searchField.setEditableColor(WHITE);
+        searchField.addFormatter((value, firstCharacterIndex) -> Text.literal(value).setStyle(INPUT_STYLE).asOrderedText());
         searchField.setMaxLength(32);
         searchField.setChangedListener(text -> {
             moduleScroll = 0;
@@ -380,12 +420,13 @@ public final class ModScreen extends Screen {
         });
         addDrawableChild(searchField);
 
-        profileNameField = new TextFieldWidget(textRenderer, configsFieldX() + 5, configsFieldY() + 3, 140, 10, Text.literal(""));
+        profileNameField = new TextFieldWidget(inputTextRenderer, configsFieldX() + 5, configsFieldY() + 3, 140, 10, Text.literal(""));
         profileNameField.setCentered(false);
         profileNameField.setTextShadow(false);
-        profileNameField.setPlaceholder(Text.literal("New config name"));
+        profileNameField.setPlaceholder(Text.literal("New config name").setStyle(INPUT_STYLE));
         profileNameField.setDrawsBackground(false);
         profileNameField.setEditableColor(WHITE);
+        profileNameField.addFormatter((value, firstCharacterIndex) -> Text.literal(value).setStyle(INPUT_STYLE).asOrderedText());
         profileNameField.setMaxLength(32);
         profileNameField.setVisible(false);
         addDrawableChild(profileNameField);
@@ -479,21 +520,18 @@ public final class ModScreen extends Screen {
             moduleScroll += scrollDelta * 0.45f;
         }
 
-        // Whole window scales up from 90% and slides down into place; closing reverses it.
+        // Darken the world without a blur pass or a change to the configured GUI scale.
+        ctx.fill(0, 0, width, height, 0x80000000);
         pushAnimationTransform(ctx);
 
-        // --- 0. Window plate: one soft accent halo behind a near-black rounded shell ---
-        drawGlowCard(ctx, panelX - 3, panelY - 3, panelW + 6, panelH + 6, 12, 6, theme.glow);
-        fillRoundRect(ctx, panelX - 3, panelY - 3, panelW + 6, panelH + 6, 12, 0xFF030207);
-        drawRoundedOutline(ctx, panelX - 3, panelY - 3, panelW + 6, panelH + 6, 12, theme.panelBorder);
+        // The original fixed-size shell encloses a sidebar and an independent header.
+        drawGlowCard(ctx, panelX - 3, panelY - 3, panelW + 6, panelH + 6, 9, 4, 0x70000000);
+        fillRoundRect(ctx, panelX - 3, panelY - 3, panelW + 6, panelH + 6, 9, 0xF9080B0D);
+        drawRoundedOutline(ctx, panelX - 3, panelY - 3, panelW + 6, panelH + 6, 9, theme.panelBorder);
 
         // --- 1. SIDEBAR PANEL ---
-        fillRoundRectGradient(ctx, panelX, panelY, sidebarW, panelH, 10, theme.sidebarTop, theme.sidebarBot);
-        drawRoundedOutline(ctx, panelX, panelY, sidebarW, panelH, 10, theme.panelBorder);
-
-        // --- 2. MAIN CONTENT PANEL ---
-        fillRoundRectGradient(ctx, contentX, contentY, contentW, contentH, 10, theme.panelTop, theme.panelBot);
-        drawRoundedOutline(ctx, contentX, contentY, contentW, contentH, 10, theme.panelBorder);
+        fillRoundRectGradient(ctx, panelX, panelY, sidebarW, panelH, 5, theme.sidebarTop, theme.sidebarBot);
+        drawRoundedOutline(ctx, panelX, panelY, sidebarW, panelH, 5, theme.panelBorder);
 
         // --- 3. Draw Inner Sections ---
         drawSidebar(ctx, mouseX, mouseY, theme);
@@ -557,25 +595,23 @@ public final class ModScreen extends Screen {
     private void drawSidebar(DrawContext ctx, int mouseX, int mouseY, ThemeDef theme) {
         int accent = theme.accent;
 
-        // Brand mark: drawn as vectors so the emblem stays crisp at any GUI scale
-        int logoX = panelX + 8, logoY = panelY + 7;
-        fillRoundRectGradient(ctx, logoX, logoY, 15, 15, 5, lighten(accent, 0.30), accent);
-        drawRoundedOutline(ctx, logoX, logoY, 15, 15, 5, withAlpha(WHITE, 0.20));
-        int markW = Math.round(textRenderer.getWidth("M") * 1.05f);
-        drawScaledText(ctx, "M", logoX + 7.5f - markW / 2.0f, logoY + 3.5f, 1.05f, WHITE);
-        drawScaledText(ctx, "Matictf", logoX + 19, logoY + 2.5f, 0.80f, WHITE);
-        drawScaledText(ctx, "v1.0.0", logoX + 19, logoY + 9.5f, 0.68f, 0xFF6E6880);
+        // Transparent white line emblem from the supplied logo reference.
+        int logoX = panelX + 10, logoY = panelY + 10;
+        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, CLIENT_LOGO, logoX - 1, logoY, 0f, 0f,
+                19, 16, 512, 414, 512, 414, 0xFFFFFFFF);
+        drawScaledText(ctx, "Matictf", logoX + 21, logoY - 0.5f, 1.0f, WHITE);
+        drawScaledText(ctx, "v1.0.0", logoX + 21, logoY + 8.5f, 0.62f, DARK_MUTED);
 
         // Black space / subtle divider below brand
-        ctx.fill(panelX + 9, panelY + 26, panelX + sidebarW - 9, panelY + 27, HAIRLINE);
+        drawSeparator(ctx, panelX + 10, panelY + 33, sidebarW - 20, 0xFF303135);
 
         // MODULES Category Section
-        drawScaledText(ctx, "MODULES", panelX + 9, panelY + 32, 0.75f, DARK_MUTED);
+        drawScaledText(ctx, "MODULES", panelX + 10, panelY + 36, SECTION_LABEL_SCALE, SECTION_LABEL);
 
-        int tabX = panelX + 5;
-        int tabW = sidebarW - 10;
-        int startY = panelY + 42;
-        int itemH = 15;
+        int tabX = panelX + SIDEBAR_TAB_INSET;
+        int tabW = sidebarW - SIDEBAR_TAB_INSET * 2;
+        int startY = panelY + SIDEBAR_TAB_Y;
+        int itemH = SIDEBAR_TAB_H;
         int itemGap = TAB_GAP;
 
         for (int i = 0; i < MODULE_CATEGORIES.length; i++) {
@@ -585,18 +621,19 @@ public final class ModScreen extends Screen {
             boolean hovered = inside(mouseX, mouseY, tabX, itemY, tabW, itemH);
 
             if (active) {
-                // Soft dark pill with fully rounded ends marks the active tab; no outline
-                fillRoundRect(ctx, tabX, itemY, tabW, itemH, itemH / 2.0, theme.activePill);
-                fillRoundRect(ctx, tabX + 3, itemY + 3, 2, itemH - 6, 1, accent);
+                fillRoundRect(ctx, tabX, itemY, tabW, itemH, 4, theme.activePill);
+                drawRoundedOutline(ctx, tabX, itemY, tabW, itemH, 4, 0xFF3B332C);
+                drawSeparator(ctx, tabX + 2, itemY + 3, 1, accent, itemH - 6);
             } else if (hovered) {
-                fillRoundRect(ctx, tabX, itemY, tabW, itemH, itemH / 2.0, 0x14FFFFFF);
+                fillRoundRect(ctx, tabX, itemY, tabW, itemH, 4, 0x0DFFFFFF);
             }
 
             int iconColor = active ? accent : (hovered ? 0xFFFFFFFF : MUTED);
             int textColor = active ? accent : (hovered ? 0xFFFFFFFF : MUTED);
+            float iconY = itemY + (itemH - SIDEBAR_ICON_SIZE) / 2.0f;
 
             if (DONUT.equals(cat)) {
-                drawIcon(ctx, ICON_DONUT, tabX + 8, itemY + 2, 11, 11, iconColor);
+                drawIcon(ctx, ICON_DONUT, tabX + 5, iconY, 11, 11, iconColor);
             } else {
                 Identifier icon = switch (cat) {
                     case "Visuals" -> ICON_VISUALS;
@@ -604,15 +641,15 @@ public final class ModScreen extends Screen {
                     case BAD_AC -> ICON_BADAC;
                     default -> ICON_COMBAT;
                 };
-                drawIcon(ctx, icon, tabX + 8, itemY + 2, 11, 11, iconColor);
+                drawIcon(ctx, icon, tabX + 5, iconY, 11, 11, iconColor);
             }
-            // Vertically centred: pill is 15px tall, scaled text is ~7.2px
-            drawScaledText(ctx, cat, tabX + 24, itemY + 3.9f, 0.80f, textColor);
+            // Align the visible glyphs with the centre of the native-size icon.
+            drawScaledText(ctx, cat, tabX + SIDEBAR_TEXT_INSET, itemY + 2.0f, 0.80f, textColor);
 
             if (cat.equals("Visuals") || cat.equals("Combat") || cat.equals(BAD_AC) || DONUT.equals(cat)) {
                 int count = countActiveModulesInCategory(cat);
                 if (count > 0) {
-                    int bx = tabX + tabW - 13, by = itemY + 3;
+                    int bx = tabX + tabW - 13, by = itemY + 2;
                     fillRoundRect(ctx, bx, by, 9, 8, 3, CHIP_BG);
                     drawScaledText(ctx, String.valueOf(count), bx + 2.5f, by + 0.8f, 0.72f, 0xFFB6B0C4);
                 }
@@ -621,8 +658,7 @@ public final class ModScreen extends Screen {
 
         // Distinct black space & divider between MODULES and GENERAL
         int genHeaderY = panelY + GENERAL_HEADER_OFFSET;
-        ctx.fill(panelX + 9, genHeaderY - 5, panelX + sidebarW - 9, genHeaderY - 4, HAIRLINE);
-        drawScaledText(ctx, "GENERAL", panelX + 9, genHeaderY, 0.78f, DARK_MUTED);
+        drawScaledText(ctx, "GENERAL", panelX + 10, genHeaderY - 1, SECTION_LABEL_SCALE, SECTION_LABEL);
 
         int genStartY = genHeaderY + 8;
         for (int i = 0; i < GENERAL_CATEGORIES.length; i++) {
@@ -632,11 +668,11 @@ public final class ModScreen extends Screen {
             boolean hovered = inside(mouseX, mouseY, tabX, itemY, tabW, itemH);
 
             if (active) {
-                // Soft dark pill with fully rounded ends marks the active tab; no outline
-                fillRoundRect(ctx, tabX, itemY, tabW, itemH, itemH / 2.0, theme.activePill);
-                fillRoundRect(ctx, tabX + 3, itemY + 3, 2, itemH - 6, 1, accent);
+                fillRoundRect(ctx, tabX, itemY, tabW, itemH, 4, theme.activePill);
+                drawRoundedOutline(ctx, tabX, itemY, tabW, itemH, 4, 0xFF3B332C);
+                drawSeparator(ctx, tabX + 2, itemY + 3, 1, accent, itemH - 6);
             } else if (hovered) {
-                fillRoundRect(ctx, tabX, itemY, tabW, itemH, itemH / 2.0, 0x14FFFFFF);
+                fillRoundRect(ctx, tabX, itemY, tabW, itemH, 4, 0x0DFFFFFF);
             }
 
             int iconColor = active ? accent : (hovered ? 0xFFFFFFFF : MUTED);
@@ -648,9 +684,9 @@ public final class ModScreen extends Screen {
                 default -> ICON_SETTINGS;
             };
 
-            drawIcon(ctx, icon, tabX + 8, itemY + 2, 11, 11, iconColor);
-            // Vertically centred: pill is 15px tall, scaled text is ~7.2px
-            drawScaledText(ctx, cat, tabX + 24, itemY + 3.9f, 0.80f, textColor);
+            float iconY = itemY + (itemH - SIDEBAR_ICON_SIZE) / 2.0f;
+            drawIcon(ctx, icon, tabX + 5, iconY, 11, 11, iconColor);
+            drawScaledText(ctx, cat, tabX + SIDEBAR_TEXT_INSET, itemY + 2.0f, 0.80f, textColor);
         }
 
         // User Profile Card at bottom (floating separately with black space)
@@ -658,8 +694,9 @@ public final class ModScreen extends Screen {
     }
 
     private void drawProfileCard(DrawContext ctx, ThemeDef theme) {
-        int cardX = panelX + 5, cardY = panelY + panelH - 23;
-        int cardW = sidebarW - 10, cardH = 19;
+        int cardX = panelX + 5, cardY = panelY + panelH - 29;
+        int cardW = sidebarW - 10, cardH = 24;
+        drawSeparator(ctx, panelX + 10, cardY - 7, sidebarW - 20, 0xFF303135);
 
         fillRoundRect(ctx, cardX, cardY, cardW, cardH, 6, theme.cardBg);
         drawRoundedOutline(ctx, cardX, cardY, cardW, cardH, 6, theme.cardBorder);
@@ -667,7 +704,7 @@ public final class ModScreen extends Screen {
         MinecraftClient client = MinecraftClient.getInstance();
         String name = client.player != null ? client.player.getName().getString() : "You";
 
-        int avSize = 13;
+        int avSize = 16;
         int avX = cardX + 3, avY = cardY + (cardH - avSize) / 2;
         if (client.player != null) {
             Identifier skin = skinTexture(client.player);
@@ -677,13 +714,13 @@ public final class ModScreen extends Screen {
             fillRoundRect(ctx, avX, avY, avSize, avSize, 3, 0xFFE6B496);
         }
 
-        drawScaledText(ctx, fit(name, (int)((cardW - avSize - 20) / 0.80f)), avX + avSize + 4, cardY + 2.5f, 0.80f, WHITE);
-        drawScaledText(ctx, "Lifetime", avX + avSize + 4, cardY + 9.5f, 0.80f, 0xFF7A7488);
+        drawScaledText(ctx, fit(name, (int)((cardW - avSize - 13) / 0.80f)), avX + avSize + 5, cardY + 5f, 0.80f, WHITE);
+        drawScaledText(ctx, "Lifetime", avX + avSize + 5, cardY + 13.5f, 0.66f, MUTED);
 
         // Smooth online indicator green dot with soft glow on the right
-        int dotX = cardX + cardW - 7, dotY = cardY + cardH / 2;
-        drawCircleGlow(ctx, dotX, dotY, 4.5f, 0x8822C55E);
-        drawCircle(ctx, dotX, dotY, 2.5f, 0xFF22C55E);
+        int dotX = avX + avSize - 1, dotY = avY + avSize - 1;
+        drawCircle(ctx, dotX, dotY, 2.3f, 0xFF123D29);
+        drawCircle(ctx, dotX, dotY, 1.5f, 0xFF35CE78);
     }
 
     /**
@@ -838,32 +875,35 @@ public final class ModScreen extends Screen {
         MinecraftClient client = MinecraftClient.getInstance();
         String name = client.player != null ? client.player.getName().getString() : "You";
 
+        fillRoundRectGradient(ctx, contentX, panelY, contentW, 20, 5, theme.panelTop, theme.panelBot);
+        drawRoundedOutline(ctx, contentX, panelY, contentW, 20, 5, theme.panelBorder);
+
         // Greeting: "Hello, You"
         float headScale = 0.80f;
         String helloStr = "Hello, ";
-        int helloW = Math.round(textRenderer.getWidth(helloStr) * headScale);
-        drawScaledText(ctx, helloStr, contentX + 10, panelY + 8f, headScale, 0xFF8B919D);
-        drawScaledText(ctx, name, contentX + 10 + helloW, panelY + 8f, headScale, WHITE);
+        int helloW = Math.round(guiTextWidth(helloStr) * headScale);
+        drawScaledText(ctx, helloStr, contentX + 6, panelY + 7f, headScale, MUTED);
+        drawScaledText(ctx, name, contentX + 6 + helloW, panelY + 7f, headScale, WHITE);
 
         // Digital Real-time Clock in Center
         String clock = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
-        int clockW = Math.round(textRenderer.getWidth(clock) * headScale);
-        int clockX = contentX + (contentW - clockW) / 2;
-        drawScaledText(ctx, clock, clockX, panelY + 8f, headScale, accent);
+        int clockW = Math.round(guiTextWidth(clock) * headScale);
+        int clockX = contentX + Math.round(contentW * 0.42f) - clockW / 2;
+        drawScaledText(ctx, clock, clockX, panelY + 7f, headScale, accent);
 
         // Search bar
-        fillRoundRect(ctx, searchX, searchY, searchW, searchH, 7, theme.cardBg);
-        drawRoundedOutline(ctx, searchX, searchY, searchW, searchH, 7, theme.cardBorder);
+        fillRoundRect(ctx, searchX, searchY, searchW, searchH, 6, 0xFF0A0D0F);
+        drawRoundedOutline(ctx, searchX, searchY, searchW, searchH, 6, theme.cardBorder);
 
-        drawIcon(ctx, ICON_SEARCH, searchX + 6, searchY + 3, 9, 9, 0xFF7E788C);
+        drawIcon(ctx, ICON_SEARCH, searchX + 5, searchY + 2, 9, 9, MUTED);
 
         if (searchField.getText().isEmpty() && !searchField.isFocused()) {
-            drawScaledText(ctx, "Search...", searchX + 19, searchY + 3.5f, 0.80f, 0xFF6B6679);
+            drawScaledText(ctx, "Search...", searchX + SEARCH_TEXT_INSET, searchY + 2f, 0.80f, MUTED);
         }
-        drawHintKeycap(ctx, searchX + searchW - 6, searchY + 3, "Ctrl K");
+        drawHintKeycap(ctx, searchX + searchW - 4, searchY + 2, "Ctrl K");
 
         // Soft header hairline
-        drawGlowHorizontalLine(ctx, contentX + 4, contentX + contentW - 4, panelY + 22, accent);
+        drawGlowHorizontalLine(ctx, contentX + 5, contentX + contentW - 5, panelY + 19, accent);
     }
 
     /**
@@ -875,8 +915,8 @@ public final class ModScreen extends Screen {
         int stripX = gridX;
         int stripY = panelY + COMBAT_TABS_Y;
 
-        fillRoundRect(ctx, stripX, stripY, gridW, COMBAT_TABS_H, 8, theme.cardBg);
-        drawRoundedOutline(ctx, stripX, stripY, gridW, COMBAT_TABS_H, 8, theme.cardBorder);
+        fillRoundRect(ctx, stripX, stripY, gridW, COMBAT_TABS_H, 4, 0xFF0E1114);
+        drawRoundedOutline(ctx, stripX, stripY, gridW, COMBAT_TABS_H, 4, theme.cardBorder);
 
         float scale = 0.80f;
         for (int i = 0; i < COMBAT_TABS.length; i++) {
@@ -888,13 +928,13 @@ public final class ModScreen extends Screen {
 
             if (active) {
                 // Soft dark pill with fully rounded ends marks the active sub-tab; no outline
-                fillRoundRect(ctx, x, y, w, h, h / 2.0, theme.activePill);
+                fillRoundRect(ctx, x, y, w, h, 3, theme.activePill);
             } else if (hovered) {
                 fillRoundRect(ctx, x, y, w, h, h / 2.0, 0x16FFFFFF);
             }
 
             String label = fit(tab, (int)(w / scale));
-            int textW = Math.round(textRenderer.getWidth(label) * scale);
+            int textW = Math.round(guiTextWidth(label) * scale);
             int textColor = active ? accent : (hovered ? WHITE : MUTED);
             // Vertically centred: pill is 12px tall, scaled text is ~7.2px
             drawScaledText(ctx, label, x + (w - textW) / 2.0f, y + 2.4f, scale, textColor);
@@ -925,36 +965,44 @@ public final class ModScreen extends Screen {
     /** Compact shortcut hint drawn as a tiny keycap, aligned to its right edge. */
     private void drawHintKeycap(DrawContext ctx, int right, int y, String label) {
         float scale = 0.62f;
-        int textW = Math.round(textRenderer.getWidth(label) * scale);
-        int w = textW + 5, h = 9;
+        int w = hintKeycapWidth(label), h = 9;
         int x = right - w;
         fillRoundRect(ctx, x, y, w, h, 3, CHIP_BG);
         drawRoundedOutline(ctx, x, y, w, h, 3, CHIP_BORDER);
-        drawScaledText(ctx, label, x + 2.5f, y + 2f, scale, 0xFFA6A0B6);
+        drawScaledText(ctx, label, x + 2.5f, y + 1.333333f, scale, MUTED);
+    }
+
+    private int hintKeycapWidth(String label) {
+        return Math.round(guiTextWidth(label) * 0.62f) + 5;
     }
 
     // --- Dynamic Card Heights for Inline Dropdown Settings ---
 
     private int getCardHeight(ModuleCatalog.Module module) {
         if (!expandedModuleIds.contains(module.id())) {
-            return 26; // Compact collapsed height
+            return 24;
         }
-        int h = 32;
-        if (module.id().equals("chams")) {
-            h += CHAMS_PREVIEW_H + 6;
-        }
+        int h = settingsStartY(module, 0);
         for (List<ModuleCatalog.Setting> row : settingRows(module)) {
             h += (row.size() == 1 && (row.get(0).isBoolean() || row.get(0).isChoice())) ? 14 : 17;
         }
         if (!module.settings().isEmpty()) {
-            h += 13;
+            h += RESET_BUTTON_GAP + RESET_BUTTON_H + SETTINGS_PANEL_INSET;
         }
-        return h + 4;
+        return h + SETTINGS_PANEL_INSET;
     }
 
     /** First y of the settings rows inside an expanded card; the chams preview sits above them. */
     private int settingsStartY(ModuleCatalog.Module module, int cardY) {
-        return cardY + 31 + (module.id().equals("chams") ? CHAMS_PREVIEW_H + 6 : 0);
+        return cardY + SETTINGS_ROWS_OFFSET + (module.id().equals("chams") ? CHAMS_PREVIEW_H + 6 : 0);
+    }
+
+    private int settingsSwitchX(int cardX, int cardWidth) {
+        return cardX + cardWidth - SETTINGS_CONTENT_INSET - 18;
+    }
+
+    private int resetButtonX(int cardX, int cardWidth) {
+        return cardX + cardWidth - SETTINGS_CONTENT_INSET - RESET_BUTTON_W;
     }
 
     private static List<List<ModuleCatalog.Setting>> settingRows(ModuleCatalog.Module module) {
@@ -1034,30 +1082,31 @@ public final class ModScreen extends Screen {
             boolean enabled = AnticheatTestMod.CONFIG.moduleEnabled(module.id());
             boolean cardHovered = inside(mouseX, mouseY, x, y, cardW, cardH) && mouseY >= gridY && mouseY <= gridY + gridH;
 
-            // Card surface: flat dark plate, accent only where it carries meaning
+            // Keep the warm spill around actual cards, including sparse search results.
+            drawGlowCard(ctx, x, y, cardW, cardH, 5, 4, withAlpha(accent, 0.14));
+            // Neutral cards let the warm background show only in the narrow gutters.
             if (isExpanded) {
-                fillRoundRectGradient(ctx, x, y, cardW, cardH, 8, theme.cardBg, theme.panelBot);
-                drawGlowCard(ctx, x, y, cardW, cardH, 8, 3, withAlpha(accent, 0.16));
-                drawRoundedOutline(ctx, x, y, cardW, cardH, 8, withAlpha(accent, 0.60));
+                fillRoundRectGradient(ctx, x, y, cardW, cardH, 5, theme.cardBg, theme.panelBot);
+                drawRoundedOutline(ctx, x, y, cardW, cardH, 5, withAlpha(accent, 0.40));
             } else if (cardHovered) {
-                fillRoundRect(ctx, x, y, cardW, cardH, 8, lerpColor(theme.cardBg, accent, 0.07));
-                drawGlowCard(ctx, x, y, cardW, cardH, 8, 2, withAlpha(accent, 0.16));
-                drawRoundedOutline(ctx, x, y, cardW, cardH, 8, withAlpha(accent, 0.55));
+                fillRoundRect(ctx, x, y, cardW, cardH, 5, lerpColor(theme.cardBg, WHITE, 0.025));
+                drawRoundedOutline(ctx, x, y, cardW, cardH, 5, theme.cardHoverBorder);
             } else {
-                fillRoundRect(ctx, x, y, cardW, cardH, 8, theme.cardBg);
-                drawRoundedOutline(ctx, x, y, cardW, cardH, 8, theme.cardBorder);
+                fillRoundRect(ctx, x, y, cardW, cardH, 5, col == 0 ? 0xFF171719 : 0xFF101417);
+                drawRoundedOutline(ctx, x, y, cardW, cardH, 5, theme.cardBorder);
             }
 
             // Module Title (scaled down to 0.80f so text is compact and switch stands out)
             float titleScale = 0.80f;
             String titleStr = fit(module.name(), (int)((cardW - 44) / titleScale));
-            int titleW = Math.round(textRenderer.getWidth(titleStr) * titleScale);
+            int titleW = Math.round(guiTextWidth(titleStr) * titleScale);
             drawScaledText(ctx, titleStr, x + 6, y + 4.5f, titleScale, WHITE);
 
             // Info icon: hovering only the icon (never the card) explains what the module does
             int infoX = x + 6 + titleW + 3;
             boolean infoHovered = inside(mouseX, mouseY, infoX - 1, y + 3, 9, 9);
-            drawIcon(ctx, ICON_INFO, infoX, y + 4, 7, 7, infoHovered ? accent : 0xFF9A94AA);
+            drawCircle(ctx, infoX + 3, y + 8, 2.6f, infoHovered ? accent : 0xFFBFC1C4);
+            drawScaledText(ctx, "i", infoX + 2.25f, y + 5.3f, 0.57f, 0xFF202326);
             if (infoHovered) {
                 tooltipModule = module;
                 tooltipX = infoX;
@@ -1066,7 +1115,7 @@ public final class ModScreen extends Screen {
 
             // Red risk diamond
             if (module.risky()) {
-                drawIcon(ctx, ICON_RISK, infoX + 9, y + 4, 6, 6, 0xFFEF4444);
+                drawIcon(ctx, ICON_RISK, infoX + 11, y + 5, 5, 5, 0xFFFF1026);
             }
 
             // Clean On/Off Switch on top right (prominently visible)
@@ -1076,10 +1125,10 @@ public final class ModScreen extends Screen {
             if (!isExpanded) {
                 // Collapsed: Keybind row (scaled to 0.80f to match module names and settings)
                 float kbScale = 0.80f;
-                drawScaledText(ctx, "KeyBind: ", x + 6, y + 15.5f, kbScale, 0xFF7A7488);
-                int kbW = Math.round(textRenderer.getWidth("KeyBind: ") * kbScale);
+                drawScaledText(ctx, "KeyBind: ", x + 6, y + 13f, kbScale, MUTED);
+                int kbW = Math.round(guiTextWidth("KeyBind: ") * kbScale);
                 int chipX = x + 6 + kbW;
-                int chipY = y + 14;
+                int chipY = y + 12;
                 boolean listening = waitingForBindModuleId != null && waitingForBindModuleId.equals(module.id());
                 int keyCode = AnticheatTestMod.CONFIG.moduleKeybind(module.id());
                 String keyName = keyCode > 0 ? keyName(keyCode) : null;
@@ -1088,8 +1137,8 @@ public final class ModScreen extends Screen {
             } else {
                 // Expanded: Keybind row
                 float kbScale = 0.80f;
-                drawScaledText(ctx, "KeyBind: ", x + 7, y + 18.5f, kbScale, 0xFF7A7488);
-                int kbW = Math.round(textRenderer.getWidth("KeyBind: ") * kbScale);
+                drawScaledText(ctx, "KeyBind: ", x + 7, y + 18.5f, kbScale, MUTED);
+                int kbW = Math.round(guiTextWidth("KeyBind: ") * kbScale);
                 int chipX = x + 7 + kbW;
                 int chipY = y + 17;
                 boolean listening = waitingForBindModuleId != null && waitingForBindModuleId.equals(module.id());
@@ -1103,7 +1152,8 @@ public final class ModScreen extends Screen {
 
                 // Chams: show the local skin tinted with the chosen outline color
                 if (module.id().equals("chams")) {
-                    drawChamsPreview(ctx, x + 6, y + 31, cardW - 12, CHAMS_PREVIEW_H, mouseX, mouseY);
+                    drawChamsPreview(ctx, x + SETTINGS_PANEL_INSET, y + SETTINGS_ROWS_OFFSET,
+                            cardW - SETTINGS_PANEL_INSET * 2, CHAMS_PREVIEW_H, mouseX, mouseY);
                 }
 
                 // Settings block: inset plate so the settings read as their own clean section
@@ -1111,7 +1161,9 @@ public final class ModScreen extends Screen {
                 int rowsY = settingsStartY(module, y);
                 boolean hasSettingsPanel = !module.settings().isEmpty() || module.id().equals("chams");
                 if (hasSettingsPanel) {
-                    fillRoundRect(ctx, x + 5, rowsY - 1, cardW - 10, y + cardH - 5 - (rowsY - 1), 5, 0x0CFFFFFF);
+                    fillRoundRect(ctx, x + SETTINGS_PANEL_INSET, rowsY - 3,
+                            cardW - SETTINGS_PANEL_INSET * 2,
+                            y + cardH - SETTINGS_PANEL_INSET - (rowsY - 3), 5, 0x0CFFFFFF);
                 }
                 int curY = rowsY;
                 for (List<ModuleCatalog.Setting> row : settingRows(module)) {
@@ -1119,11 +1171,11 @@ public final class ModScreen extends Screen {
                         ModuleCatalog.Setting setting = row.get(0);
                         double raw = AnticheatTestMod.CONFIG.getModuleSetting(module.id(), setting.key(), setting.initial());
                         String cycle = "< " + setting.optionName(raw) + " >";
-                        int cycleW = Math.round(textRenderer.getWidth(cycle) * settingScale);
+                        int cycleW = Math.round(guiTextWidth(cycle) * settingScale);
                         int cycChipW = cycleW + 10;
-                        int cycChipX = x + cardW - 9 - cycChipW;
+                        int cycChipX = x + cardW - SETTINGS_CONTENT_INSET - cycChipW;
                         String label = fit(setting.label(), Math.max(10, (int) ((cycChipX - x - 16) / settingScale)));
-                        drawScaledText(ctx, label, x + 9, curY + 2.0f, settingScale, 0xFFB6AFC2);
+                        drawScaledText(ctx, label, x + SETTINGS_CONTENT_INSET, curY + 2.0f, settingScale, 0xFFB6AFC2);
                         fillRoundRect(ctx, cycChipX, curY - 1, cycChipW, 11, 4, 0x14FFFFFF);
                         drawRoundedOutline(ctx, cycChipX, curY - 1, cycChipW, 11, 4, 0x24FFFFFF);
                         drawScaledText(ctx, cycle, cycChipX + 5, curY + 1.5f, settingScale, accent);
@@ -1136,26 +1188,26 @@ public final class ModScreen extends Screen {
                         ModuleCatalog.Setting setting = row.get(0);
                         boolean val = AnticheatTestMod.CONFIG.moduleBoolSetting(module.id(), setting.key(), setting.initial() > 0.5);
                         String sLabel = fit(setting.label(), (int) ((cardW - 42) / settingScale));
-                        drawScaledText(ctx, sLabel, x + 9, curY + 2.0f, settingScale, 0xFFB6AFC2);
-                        int sswX = x + cardW - 23, sswY = curY;
+                        drawScaledText(ctx, sLabel, x + SETTINGS_CONTENT_INSET, curY + 2.0f, settingScale, 0xFFB6AFC2);
+                        int sswX = settingsSwitchX(x, cardW), sswY = curY;
                         drawSmallSwitch(ctx, sswX, sswY, val, accent);
                         curY += 14;
                     } else {
                         int count = row.size();
-                        int cellW = (cardW - 14 - (count - 1) * 5) / count;
+                        int cellW = (cardW - SETTINGS_SLIDER_INSET * 2 - (count - 1) * 5) / count;
                         for (int k = 0; k < count; k++) {
                             ModuleCatalog.Setting setting = row.get(k);
                             double val = AnticheatTestMod.CONFIG.getModuleSetting(module.id(), setting.key(), setting.initial());
                             String valStr = formatValue(val, setting.unit());
-                            int barX = x + 7 + k * (cellW + 5);
+                            int barX = x + SETTINGS_SLIDER_INSET + k * (cellW + 5);
                             int barY = curY + 9;
-                            int barW = count == 1 ? cardW - 14 : cellW;
+                            int barW = count == 1 ? cardW - SETTINGS_SLIDER_INSET * 2 : cellW;
 
                             if (count == 1) {
                                 // Label left, live value right in the accent colour
                                 String label = fit(setting.label(), Math.max(10, (int) ((barW - 34) / settingScale)));
                                 drawScaledText(ctx, label, barX, curY + 1.0f, settingScale, 0xFFA69EB3);
-                                int valW = Math.round(textRenderer.getWidth(valStr) * settingScale);
+                                int valW = Math.round(guiTextWidth(valStr) * settingScale);
                                 drawScaledText(ctx, valStr, barX + barW - valW, curY + 1.0f, settingScale, accent);
                             } else {
                                 String sText = settingRowText(setting, valStr, (int) (barW / settingScale));
@@ -1183,13 +1235,12 @@ public final class ModScreen extends Screen {
                 }
 
                 if (!module.settings().isEmpty()) {
-                    // Reset chip tucked into the corner of the settings plate
-                    boolean resetHovered = inside(mouseX, mouseY, x + cardW - 38, curY - 1, 34, 13);
-                    fillRoundRect(ctx, x + cardW - 38, curY - 1, 34, 12, 4, resetHovered ? 0x22FFFFFF : 0x10FFFFFF);
-                    drawRoundedOutline(ctx, x + cardW - 38, curY - 1, 34, 12, 4, resetHovered ? withAlpha(accent, 0.55) : 0x1EFFFFFF);
-                    int rW = Math.round(textRenderer.getWidth("Reset") * settingScale);
-                    drawScaledText(ctx, "Reset", x + cardW - 38 + (34 - rW) / 2.0f, curY + 1.5f, settingScale, resetHovered ? WHITE : 0xFFA69EB3);
-                    curY += 13;
+                    int resetX = resetButtonX(x, cardW), resetY = curY + RESET_BUTTON_GAP;
+                    boolean resetHovered = inside(mouseX, mouseY, resetX, resetY, RESET_BUTTON_W, RESET_BUTTON_H);
+                    fillRoundRect(ctx, resetX, resetY, RESET_BUTTON_W, RESET_BUTTON_H, 4, resetHovered ? 0x22FFFFFF : 0x10FFFFFF);
+                    drawRoundedOutline(ctx, resetX, resetY, RESET_BUTTON_W, RESET_BUTTON_H, 4, resetHovered ? withAlpha(accent, 0.55) : 0x1EFFFFFF);
+                    int rW = Math.round(guiTextWidth("Reset") * settingScale);
+                    drawScaledText(ctx, "Reset", resetX + (RESET_BUTTON_W - rW) / 2.0f, resetY + 2.5f, settingScale, resetHovered ? WHITE : 0xFFA69EB3);
                 }
             }
         }
@@ -1211,16 +1262,16 @@ public final class ModScreen extends Screen {
             int thumbY = trackY + (int)((float)moduleScroll / maxScroll * (trackH - thumbH));
 
             boolean thumbHovered = inside(mouseX, mouseY, trackX - 2, trackY, scrollbarW + 4, trackH);
-            int thumbColor = isDraggingScrollbar ? accent : (thumbHovered ? withAlpha(accent, 0.75) : withAlpha(accent, 0.45));
+            int thumbColor = isDraggingScrollbar ? 0xFF777E87 : (thumbHovered ? 0xFF626972 : 0xFF383D43);
             fillRoundRect(ctx, trackX, thumbY, scrollbarW, thumbH, 2, thumbColor);
         }
     }
 
     private String settingRowText(ModuleCatalog.Setting setting, String valueStr, int cellW) {
         String full = setting.label() + ": " + valueStr;
-        if (textRenderer.getWidth(Text.literal(full)) <= cellW) return full;
+        if (guiTextWidth(full) <= cellW) return full;
         String shortText = setting.label().split(" ")[0] + " " + valueStr;
-        if (textRenderer.getWidth(Text.literal(shortText)) <= cellW) return shortText;
+        if (guiTextWidth(shortText) <= cellW) return shortText;
         return valueStr;
     }
 
@@ -1232,41 +1283,32 @@ public final class ModScreen extends Screen {
         float kScale = 0.78f;
         boolean hasLabel = label != null && !label.isEmpty() && !label.equalsIgnoreCase("None");
         String text = listening ? "..." : (hasLabel ? label : "");
-        int textW = Math.round(textRenderer.getWidth(text) * kScale);
-        int chipW = Math.max(13, textW + 7);
-        int chipH = 10;
+        int textW = Math.round(guiTextWidth(text) * kScale);
+        int chipW = hasLabel || listening ? Math.max(10, textW + 5) : 7;
+        int chipH = 9;
 
-        fillRoundRect(ctx, x, y, chipW, chipH, 4, listening ? currentTheme().activePill : 0x14FFFFFF);
-        drawRoundedOutline(ctx, x, y, chipW, chipH, 4,
-                listening ? accentColor : (hasLabel ? 0x26FFFFFF : 0x1CFFFFFF));
+        if (hasLabel || listening) {
+            fillRoundRect(ctx, x, y, chipW, chipH, 3, listening ? currentTheme().activePill : 0xFF0D1115);
+            drawRoundedOutline(ctx, x, y, chipW, chipH, 3, listening ? accentColor : CHIP_BORDER);
+        }
 
         if (hasLabel || listening) {
             drawScaledText(ctx, text, x + (chipW - textW) / 2.0f, y + 2.0f, kScale, listening ? accentColor : WHITE);
         } else {
-            drawIcon(ctx, ICON_KEYCAP, x + (chipW - 6) / 2, y + 3, 6, 5, 0xFF6E6879);
+            drawIcon(ctx, ICON_KEYCAP, x + 1, y + 2, 5, 5, MUTED);
         }
         return new int[]{x, y, chipW, chipH};
     }
 
-    private static Identifier switchTexture(boolean on, ThemeDef theme) {
-        if (!on) return TEX_SWITCH_OFF;
-        String suffix = (theme != null && theme.texSuffix() != null) ? theme.texSuffix() : "violet";
-        return Identifier.of("mccheat", "textures/gui/switch_on_" + suffix + ".png");
-    }
-
-    private void drawCleanSwitch(DrawContext ctx, int x, int y, boolean enabled, int accentColor) {
-        Identifier tex = switchTexture(enabled, currentTheme());
-        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, tex, x, y, 0f, 0f, 22, 12, 130, 70, 130, 70);
-    }
-
     private void drawSmallSwitch(DrawContext ctx, int x, int y, boolean enabled, int accentColor) {
-        Identifier tex = switchTexture(enabled, currentTheme());
-        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, tex, x - 1, y, 0f, 0f, 20, 11, 130, 70, 130, 70);
+        drawToggle(ctx, x + 4, y + 1, 14, 7, enabled, accentColor);
     }
 
     private void drawToggle(DrawContext ctx, int x, int y, int w, int h, boolean on, int accent) {
-        Identifier tex = switchTexture(on, currentTheme());
-        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, tex, x, y, 0f, 0f, w, h, 130, 70, 130, 70);
+        fillRoundRect(ctx, x, y, w, h, h / 2.0, on ? accent : 0xFF292F39);
+        float radius = (h - 1.4f) / 2.0f;
+        float centerX = on ? x + w - h / 2.0f : x + h / 2.0f;
+        drawCircle(ctx, centerX, y + h / 2.0f, radius, on ? 0xFFF0F1F3 : 0xFF939EAA);
     }
 
     // --- General Pages (Settings, Configs, Themes, Socials) ---
@@ -1285,7 +1327,7 @@ public final class ModScreen extends Screen {
         drawScaledText(ctx, "GUI Open Key", contentX + 18, rowY + 7.5f, 0.80f, WHITE);
         String keyLabel = keyName(AnticheatTestMod.CONFIG.guiKey);
         String shownLabel = listening ? "..." : keyLabel;
-        int chipW = Math.max(13, Math.round(textRenderer.getWidth(shownLabel) * 0.78f) + 7);
+        int chipW = Math.max(13, Math.round(guiTextWidth(shownLabel) * 0.78f) + 7);
         drawKeycap(ctx, contentX + 10 + rowW - chipW - 8, rowY + 6, keyLabel, listening, accent);
         guiKeyRowHit[0] = contentX + 10;
         guiKeyRowHit[1] = rowY;
@@ -1298,7 +1340,7 @@ public final class ModScreen extends Screen {
         fillRoundRect(ctx, btnX, btnY, 90, 18, 6, CHIP_BG);
         drawRoundedOutline(ctx, btnX, btnY, 90, 18, 6, accent);
         float bScale = 0.80f;
-        int bTextW = Math.round(textRenderer.getWidth("Reset Defaults") * bScale);
+        int bTextW = Math.round(guiTextWidth("Reset Defaults") * bScale);
         drawScaledText(ctx, "Reset Defaults", btnX + (90 - bTextW) / 2f, btnY + 4.5f, bScale, accent);
     }
 
@@ -1317,7 +1359,7 @@ public final class ModScreen extends Screen {
     private void drawConfigButton(DrawContext ctx, int x, int y, int w, String label, ThemeDef theme) {
         fillRoundRect(ctx, x, y, w, 16, 5, CHIP_BG);
         drawRoundedOutline(ctx, x, y, w, 16, 5, theme.cardHoverBorder);
-        int textW = Math.round(textRenderer.getWidth(label) * 0.80f);
+        int textW = Math.round(guiTextWidth(label) * 0.80f);
         drawScaledText(ctx, label, x + (w - textW) / 2f, y + 4.5f, 0.80f, WHITE);
     }
 
@@ -1365,7 +1407,7 @@ public final class ModScreen extends Screen {
             if (selected) {
                 String label = "ACTIVE";
                 float labelScale = 0.66f;
-                float labelWidth = textRenderer.getWidth(label) * labelScale;
+                float labelWidth = guiTextWidth(label) * labelScale;
                 int badgeWidth = (int) Math.ceil(labelWidth) + 8;
                 int badgeHeight = 10;
                 int badgeGap = 6;
@@ -1435,9 +1477,9 @@ public final class ModScreen extends Screen {
             drawCircle(ctx, cx + cardW / 2, cy + 16, 4f, t.accent);
             drawCircle(ctx, cx + cardW / 2, cy + 16, 2f, WHITE);
 
-            int nameW = Math.round(textRenderer.getWidth(t.name) * 0.80f);
+            int nameW = Math.round(guiTextWidth(t.name) * 0.80f);
             drawScaledText(ctx, t.name, cx + (cardW - nameW) / 2f, cy + 32f, 0.80f, WHITE);
-            int subW = Math.round(textRenderer.getWidth(t.subtitle) * 0.68f);
+            int subW = Math.round(guiTextWidth(t.subtitle) * 0.68f);
             drawScaledText(ctx, t.subtitle, cx + (cardW - subW) / 2f, cy + 42f, 0.68f, MUTED);
 
             int pillW = 50, pillH = 13;
@@ -1446,7 +1488,7 @@ public final class ModScreen extends Screen {
             drawRoundedOutline(ctx, pillX, pillY, pillW, pillH, 6, selected ? t.accent : CHIP_BORDER);
 
             String label = selected ? "ACTIVE" : "SELECT";
-            int labelW = Math.round(textRenderer.getWidth(label) * 0.75f);
+            int labelW = Math.round(guiTextWidth(label) * 0.75f);
             drawScaledText(ctx, label, pillX + (pillW - labelW) / 2f, pillY + 2.5f, 0.75f, selected ? t.accent : 0xFF8B919D);
         }
         ctx.disableScissor();
@@ -1481,7 +1523,7 @@ public final class ModScreen extends Screen {
         drawRoundedOutline(ctx, x, y, w, 23, 6, theme.cardBorder);
         float scale = 0.80f;
         drawScaledText(ctx, title, x + 8, y + 7.5f, scale, WHITE);
-        int valW = Math.round(textRenderer.getWidth(val) * scale);
+        int valW = Math.round(guiTextWidth(val) * scale);
         drawScaledText(ctx, val, x + w - valW - 8, y + 7.5f, scale, theme.accent);
     }
 
@@ -1628,34 +1670,46 @@ public final class ModScreen extends Screen {
 
     private void drawRoundedOutline(DrawContext ctx, int x, int y, int w, int h, double radius, int color) {
         if (w <= 0 || h <= 0 || ((color >>> 24) & 0xFF) == 0) return;
-        if (w <= 2 || h <= 2 || radius < 1.0) {
-            ctx.fill(x, y, x + w, y + 1, color);
-            ctx.fill(x, y + h - 1, x + w, y + h, color);
-            ctx.fill(x, y + 1, x + 1, y + h - 1, color);
-            ctx.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
-            return;
+        // Border thickness is one framebuffer pixel, independent of Minecraft's GUI scale.
+        int scale = Math.max(1, (int) MinecraftClient.getInstance().getWindow().getScaleFactor());
+        int px = x * scale, py = y * scale, pw = w * scale, ph = h * scale;
+        double r = Math.max(0, Math.min(radius * scale, Math.min(pw, ph) / 2.0));
+        int corner = Math.max(1, (int) Math.ceil(r));
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().scale(1.0f / scale, 1.0f / scale);
+        for (int row = 0; row < Math.min(corner, ph); row++) {
+            double outer = rowInset(row + 0.5, ph, r);
+            if (row == 0 || pw <= 2) {
+                drawSpan(ctx, px + outer, px + pw - outer, py + row, color);
+                if (ph - 1 - row != row) drawSpan(ctx, px + outer, px + pw - outer, py + ph - 1 - row, color);
+            } else {
+                double inner = 1.0 + rowInset(row - 0.5, ph - 2, Math.max(0, r - 1));
+                drawSpan(ctx, px + outer, px + inner, py + row, color);
+                drawSpan(ctx, px + pw - inner, px + pw - outer, py + row, color);
+                if (ph - 1 - row != row) {
+                    drawSpan(ctx, px + outer, px + inner, py + ph - 1 - row, color);
+                    drawSpan(ctx, px + pw - inner, px + pw - outer, py + ph - 1 - row, color);
+                }
+            }
         }
-        int c = Math.max(1, Math.min((int) Math.round(radius), Math.min(w / 2, h / 2)));
-        int srcC = 40;
-        int srcW = 256, srcH = 256;
-        int midW = w - 2 * c;
-        int midH = h - 2 * c;
+        if (ph > corner * 2) {
+            ctx.fill(px, py + corner, px + 1, py + ph - corner, color);
+            ctx.fill(px + pw - 1, py + corner, px + pw, py + ph - corner, color);
+        }
+        ctx.getMatrices().popMatrix();
+    }
 
-        // 4 smooth corners sampled from rounded_outline_thin.png with linear filtering
-        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, TEX_ROUNDED_OUTLINE, x, y, 0f, 0f, c, c, srcC, srcC, srcW, srcH, color);
-        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, TEX_ROUNDED_OUTLINE, x + w - c, y, srcW - srcC, 0f, c, c, srcC, srcC, srcW, srcH, color);
-        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, TEX_ROUNDED_OUTLINE, x, y + h - c, 0f, srcH - srcC, c, c, srcC, srcC, srcW, srcH, color);
-        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, TEX_ROUNDED_OUTLINE, x + w - c, y + h - c, srcW - srcC, srcH - srcC, c, c, srcC, srcC, srcW, srcH, color);
+    private void drawSeparator(DrawContext ctx, int x, int y, int w, int color) {
+        drawSeparator(ctx, x, y, w, color, 0);
+    }
 
-        // 4 straight 1px edges
-        if (midW > 0) {
-            ctx.fill(x + c, y, x + w - c, y + 1, color);
-            ctx.fill(x + c, y + h - 1, x + w - c, y + h, color);
-        }
-        if (midH > 0) {
-            ctx.fill(x, y + c, x + 1, y + h - c, color);
-            ctx.fill(x + w - 1, y + c, x + w, y + h - c, color);
-        }
+    private void drawSeparator(DrawContext ctx, int x, int y, int w, int color, int verticalHeight) {
+        int scale = Math.max(1, (int) MinecraftClient.getInstance().getWindow().getScaleFactor());
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().scale(1.0f / scale, 1.0f / scale);
+        ctx.fill(x * scale, y * scale, x * scale + (verticalHeight > 0 ? 1 : w * scale),
+                y * scale + (verticalHeight > 0 ? verticalHeight * scale : 1), color);
+        ctx.getMatrices().popMatrix();
     }
 
     private void draw9Slice(DrawContext ctx, Identifier tex, int x, int y, int w, int h, int corner, int srcC, int color) {
@@ -1699,8 +1753,15 @@ public final class ModScreen extends Screen {
         draw9Slice(ctx, TEX_CARD_GLOW, gx, gy, gw, gh, c, 64, glowColor);
     }
 
-    private void drawIcon(DrawContext ctx, Identifier tex, int x, int y, int w, int h, int color) {
-        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, tex, x, y, 0f, 0f, w, h, 32, 32, 32, 32, color);
+    private void drawIcon(DrawContext ctx, Identifier tex, float x, float y, int w, int h, int color) {
+        int scale = Math.max(1, (int) MinecraftClient.getInstance().getWindow().getScaleFactor());
+        int pixelW = w == 11 && h == 11 ? Math.round(SIDEBAR_ICON_SIZE * scale) : w * scale;
+        int pixelH = w == 11 && h == 11 ? pixelW : h * scale;
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().scale(1.0f / scale, 1.0f / scale);
+        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, tex, Math.round(x * scale), Math.round(y * scale), 0f, 0f,
+                pixelW, pixelH, 32, 32, 32, 32, color);
+        ctx.getMatrices().popMatrix();
     }
 
     /** Round dot drawn from the smooth circle asset, tinted with {@code color}. */
@@ -1715,8 +1776,8 @@ public final class ModScreen extends Screen {
         if (tooltipModule == null) return;
         float bodyScale = 0.76f;
         List<String> lines = wrapText(tooltipModule.detail(), (int) (122 / bodyScale));
-        int textW = Math.round(textRenderer.getWidth(tooltipModule.name()) * 0.80f);
-        for (String line : lines) textW = Math.max(textW, Math.round(textRenderer.getWidth(line) * bodyScale));
+        int textW = Math.round(guiTextWidth(tooltipModule.name()) * 0.80f);
+        for (String line : lines) textW = Math.max(textW, Math.round(guiTextWidth(line) * bodyScale));
         int w = Math.max(60, textW + 12);
         // Extra room below the description when the "Risky module" line is shown
         int h = 15 + lines.size() * 9 + 3 + (tooltipModule.risky() ? 8 : 0);
@@ -1747,7 +1808,7 @@ public final class ModScreen extends Screen {
         StringBuilder line = new StringBuilder();
         for (String word : text.split(" ")) {
             String candidate = line.length() == 0 ? word : line + " " + word;
-            if (line.length() > 0 && textRenderer.getWidth(candidate) > maxWidth) {
+            if (line.length() > 0 && guiTextWidth(candidate) > maxWidth) {
                 lines.add(line.toString());
                 line = new StringBuilder(word);
             } else {
@@ -1760,21 +1821,26 @@ public final class ModScreen extends Screen {
 
     private void drawScaledText(DrawContext ctx, String text, float x, float y, float scale, int color) {
         if (Math.abs(scale - 1.0f) < 0.01f) {
-            ctx.drawText(textRenderer, Text.literal(text), Math.round(x), Math.round(y), color, false);
+            ctx.drawText(textRenderer, guiText(text), Math.round(x), Math.round(y), color, false);
             return;
         }
         ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(Math.round(x), Math.round(y));
+        float pixelScale = (float) MinecraftClient.getInstance().getWindow().getScaleFactor();
+        ctx.getMatrices().translate(Math.round(x * pixelScale) / pixelScale, Math.round(y * pixelScale) / pixelScale);
         ctx.getMatrices().scale(scale, scale);
-        ctx.drawText(textRenderer, Text.literal(text), 0, 0, color, false);
+        ctx.drawText(textRenderer, guiText(text), 0, 0, color, false);
         ctx.getMatrices().popMatrix();
     }
 
     private void drawCircle(DrawContext ctx, float cx, float cy, float r, int color) {
-        int d = Math.max(1, Math.round(r * 2.0f));
-        int x = Math.round(cx - r);
-        int y = Math.round(cy - r);
+        int scale = Math.max(1, (int) MinecraftClient.getInstance().getWindow().getScaleFactor());
+        int d = Math.max(1, Math.round(r * 2.0f * scale));
+        int x = Math.round(cx * scale - d / 2.0f);
+        int y = Math.round(cy * scale - d / 2.0f);
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().scale(1.0f / scale, 1.0f / scale);
         ctx.drawTexture(RenderPipelines.GUI_TEXTURED, TEX_CIRCLE, x, y, 0f, 0f, d, d, 128, 128, 128, 128, color);
+        ctx.getMatrices().popMatrix();
     }
 
     private void drawCircleGlow(DrawContext ctx, float cx, float cy, float r, int color) {
@@ -1786,7 +1852,12 @@ public final class ModScreen extends Screen {
 
     private void drawGlowHorizontalLine(DrawContext ctx, int x1, int x2, int y, int color) {
         if (x2 <= x1) return;
-        ctx.fill(x1, y, x2, y + 1, (color & 0x00FFFFFF) | 0x1F000000);
+        int mid = (x1 + x2) / 2;
+        int span = Math.max(1, (x2 - x1) / 2);
+        for (int x = x1; x < x2; x++) {
+            double intensity = 1.0 - Math.min(1.0, Math.abs(x - mid) / (double) span);
+            drawSeparator(ctx, x, y, 1, withAlpha(color, 0.65 * intensity));
+        }
     }
 
     // --- Interaction & Events ---
@@ -1857,10 +1928,10 @@ public final class ModScreen extends Screen {
         }
 
         // 2. Sidebar Navigation Tabs
-        int tabX = panelX + 5;
-        int tabW = sidebarW - 10;
-        int startY = panelY + 42;
-        int itemH = 15;
+        int tabX = panelX + SIDEBAR_TAB_INSET;
+        int tabW = sidebarW - SIDEBAR_TAB_INSET * 2;
+        int startY = panelY + SIDEBAR_TAB_Y;
+        int itemH = SIDEBAR_TAB_H;
         int itemGap = TAB_GAP;
 
         for (int i = 0; i < MODULE_CATEGORIES.length; i++) {
@@ -1970,9 +2041,9 @@ public final class ModScreen extends Screen {
 
                 float titleScale = 0.80f;
                 String titleStr = fit(module.name(), (int)((cardW - 44) / titleScale));
-                int titleW = Math.round(textRenderer.getWidth(titleStr) * titleScale);
+                int titleW = Math.round(guiTextWidth(titleStr) * titleScale);
                 int infoX = x + 6 + titleW + 3;
-                boolean clickedInfo = inside(mx, my, infoX - 3, y + 2, 13, 13);
+                boolean clickedInfo = inside(mx, my, infoX - 2, y + 3, 10, 9);
 
                 // Right click on the card OR clicking the info icon -> toggle dropdown settings!
                 if (button == 1 || clickedInfo) {
@@ -2016,7 +2087,8 @@ public final class ModScreen extends Screen {
                         for (List<ModuleCatalog.Setting> row : settingRows(module)) {
                             if (row.size() == 1 && row.get(0).isChoice()) {
                                 ModuleCatalog.Setting choice = row.get(0);
-                                if (inside(mx, my, x + 7, curY - 1, cardW - 14, 12)) {
+                                if (inside(mx, my, x + SETTINGS_CONTENT_INSET, curY - 1,
+                                        cardW - SETTINGS_CONTENT_INSET * 2, 12)) {
                                     int size = Math.max(1, choice.options().size());
                                     int current = (int) Math.round(AnticheatTestMod.CONFIG.getModuleSetting(module.id(), choice.key(), choice.initial()));
                                     AnticheatTestMod.CONFIG.setModuleSetting(module.id(), choice.key(), (current + 1) % size);
@@ -2026,8 +2098,10 @@ public final class ModScreen extends Screen {
                                 curY += 14;
                             } else if (row.size() == 1 && row.get(0).isBoolean()) {
                                 ModuleCatalog.Setting setting = row.get(0);
-                                int sswX = x + cardW - 23, sswY = curY;
-                                if (inside(mx, my, sswX - 4, sswY - 2, 24, 14) || inside(mx, my, x + 7, curY, cardW - 32, 13)) {
+                                int sswX = settingsSwitchX(x, cardW), sswY = curY;
+                                if (inside(mx, my, sswX - 4, sswY - 2, 24, 14)
+                                        || inside(mx, my, x + SETTINGS_CONTENT_INSET, curY,
+                                        cardW - SETTINGS_CONTENT_INSET * 2, 13)) {
                                     boolean curVal = AnticheatTestMod.CONFIG.moduleBoolSetting(module.id(), setting.key(), setting.initial() > 0.5);
                                     AnticheatTestMod.CONFIG.setModuleBoolSetting(module.id(), setting.key(), !curVal);
                                     AnticheatTestMod.CONFIG.save();
@@ -2036,11 +2110,11 @@ public final class ModScreen extends Screen {
                                 curY += 14;
                             } else {
                                 int count = row.size();
-                                int cellW = (cardW - 14 - (count - 1) * 5) / count;
+                                int cellW = (cardW - SETTINGS_SLIDER_INSET * 2 - (count - 1) * 5) / count;
                                 int barY = curY + 9;
                                 for (int k = 0; k < count; k++) {
-                                    int barW = count == 1 ? cardW - 14 : cellW;
-                                    int barX = x + 7 + k * (cellW + 5);
+                                    int barW = count == 1 ? cardW - SETTINGS_SLIDER_INSET * 2 : cellW;
+                                    int barX = x + SETTINGS_SLIDER_INSET + k * (cellW + 5);
                                     if (inside(mx, my, barX - 4, barY - 5, barW + 8, 12)) {
                                         beginSliderDrag(module, row.get(k), mx, barX, barW);
                                         return;
@@ -2050,7 +2124,8 @@ public final class ModScreen extends Screen {
                             }
                         }
                         if (!module.settings().isEmpty()) {
-                            if (inside(mx, my, x + cardW - 38, curY - 1, 34, 13)) {
+                            if (inside(mx, my, resetButtonX(x, cardW), curY + RESET_BUTTON_GAP,
+                                    RESET_BUTTON_W, RESET_BUTTON_H)) {
                                 for (ModuleCatalog.Setting s : module.settings()) {
                                     AnticheatTestMod.CONFIG.setModuleSetting(module.id(), s.key(), s.initial());
                                 }
@@ -2293,7 +2368,32 @@ public final class ModScreen extends Screen {
     }
 
     private String fit(String text, int maxWidth) {
-        return textRenderer.trimToWidth(text, Math.max(0, maxWidth));
+        return textRenderer.getTextHandler().trimToWidth(text, Math.max(0, maxWidth), GUI_STYLE);
+    }
+
+    private static Text guiText(String value) {
+        return Text.literal(value).setStyle(GUI_STYLE);
+    }
+
+    private int guiTextWidth(String value) {
+        return textRenderer.getWidth(guiText(value));
+    }
+
+    private TextRenderer createInputTextRenderer() {
+        TextRenderer.GlyphsProvider original = ((TextRendererAccessor) textRenderer).mccheat$glyphs();
+        // The widget uses plain strings for cursor positions and selections as well as drawing.
+        // Give all those paths the same font metrics without replacing Minecraft's global font.
+        return new TextRenderer(new TextRenderer.GlyphsProvider() {
+            @Override
+            public GlyphProvider getGlyphs(StyleSpriteSource source) {
+                return original.getGlyphs(source instanceof StyleSpriteSource.Font ? INPUT_FONT : source);
+            }
+
+            @Override
+            public EffectGlyph getRectangleGlyph() {
+                return original.getRectangleGlyph();
+            }
+        });
     }
 
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
