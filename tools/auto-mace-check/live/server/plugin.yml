@@ -1,0 +1,9 @@
+name: MaceObserver
+version: '1'
+main: dev.mccheat.live.MaceObserver
+api-version: '1.21.11'
+description: Test-only loopback packet and combat observer
+softdepend: [NoCheatPlus, GrimAC]
+commands:
+  maceobserve:
+    description: Console-only observation window and fixture commands

@@ -1,0 +1,43 @@
+// Runs a disposable Minecraft client/server; excluded from the shipped mod.
+allprojects {
+    afterEvaluate { checkProject ->
+        if (!checkProject.plugins.hasPlugin('fabric-loom')) return
+        def checkSources = checkProject.sourceSets.create('autoMaceCheck')
+        checkSources.java.srcDir(checkProject.file('tools/auto-mace-check/java'))
+        checkSources.java.srcDir(checkProject.file('tools/auto-mace-check/live/java'))
+        checkSources.java.exclude('dev/mccheat/check/LiveMaceClient.java', 'dev/mccheat/check/ScriptedVanillaAim.java')
+        checkSources.resources.srcDir(checkProject.file('tools/auto-mace-check/resources'))
+        checkSources.compileClasspath += checkProject.sourceSets.main.output + checkProject.sourceSets.main.compileClasspath
+        checkSources.runtimeClasspath += checkProject.sourceSets.main.output + checkProject.sourceSets.main.runtimeClasspath
+        checkProject.tasks.register('checkSharedAimRay', JavaExec) {
+            dependsOn checkSources.classesTaskName
+            javaLauncher = checkProject.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+            mainClass = 'dev.mccheat.check.SharedAimRayCheck'
+            classpath = checkSources.runtimeClasspath
+        }
+        checkProject.loom.mods.maybeCreate('anticheat_test').sourceSet(checkProject.sourceSets.main)
+        checkProject.loom.mods.create('matictf_auto_mace_check') { sourceSet(checkSources) }
+        checkProject.loom.runs.create('autoMaceCheck') {
+            client()
+            source(checkSources)
+            runDir('build/auto-mace-check/run')
+            programArgs('--width', '960', '--height', '540', '--username', 'MaceCheck')
+            vmArg('-Dmatictf.autoMaceCheck.output=' + checkProject.file(checkProject.findProperty('autoMaceOutput') ?: 'build/auto-mace-check/results').absolutePath)
+            vmArg('-Dmatictf.autoMaceCheck.profile=' + checkProject.file('configs/auto-mace-smooth.properties').absolutePath)
+            if (checkProject.hasProperty('autoMaceManualAim')) vmArg('-Dmatictf.autoMaceCheck.manualAim=true')
+            if (checkProject.hasProperty('autoMaceTrials')) {
+                vmArg('-Dmatictf.autoMaceCheck.trials=' + checkProject.property('autoMaceTrials'))
+            }
+        }
+        checkProject.tasks.matching { it.name == 'runAutoMaceCheck' }.configureEach {
+            dependsOn 'checkSharedAimRay'
+            def resultFile = new File(checkProject.file(checkProject.findProperty('autoMaceOutput') ?: 'build/auto-mace-check/results'), 'result.txt')
+            doFirst { java.nio.file.Files.deleteIfExists(resultFile.toPath()) }
+            doLast {
+                if (!resultFile.exists() || resultFile.text.trim() != 'PASS') {
+                    throw new GradleException('AutoMace in-game check failed; see build/auto-mace-check/results/checks.txt')
+                }
+            }
+        }
+    }
+}

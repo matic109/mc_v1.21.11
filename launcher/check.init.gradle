@@ -1,0 +1,56 @@
+// Runs the release payload, not main's development classes. Never ships test code.
+allprojects {
+    afterEvaluate { project ->
+        if (!project.plugins.hasPlugin('fabric-loom')) return
+        def loader = project.plugins.getPlugin('fabric-loom').class.classLoader
+        def checkSources = project.sourceSets.create('launcherCheck')
+        checkSources.java.srcDir(project.file('launcher/check/java'))
+        checkSources.resources.srcDir(project.file('launcher/check/resources'))
+        checkSources.compileClasspath += project.sourceSets.main.output + project.sourceSets.main.compileClasspath
+        def devJar = project.tasks.register('launcherCheckJar', Jar) {
+            from checkSources.output
+            archiveFileName = 'launcher-check-dev.jar'
+            destinationDirectory = project.layout.buildDirectory.dir('launcher-check/harness')
+        }
+        def remapped = project.tasks.register('remapLauncherCheck', loader.loadClass('net.fabricmc.loom.task.RemapJarTask')) {
+            dependsOn devJar
+            inputFile.set(devJar.flatMap { it.archiveFile })
+            archiveFileName = 'launcher-check.jar'
+            destinationDirectory = project.layout.buildDirectory.dir('launcher-check/harness')
+            addNestedDependencies.set(false)
+        }
+        def api = project.configurations.detachedConfiguration(project.dependencies.create(
+                "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"))
+        api.transitive = false
+        def instance = project.file('build/launcher-check/instance with spaces ü')
+        def results = project.file('build/launcher-check/results')
+        project.tasks.register('prepareLauncherCheck', Copy) {
+            dependsOn remapped
+            from api
+            into new File(instance, 'mods')
+            doLast {
+                new File(instance, "versions/fabric-loader-${project.loader_version}-1.21.11").mkdirs()
+                results.mkdirs()
+            }
+        }
+        project.tasks.register('runLauncherCheck', loader.loadClass('net.fabricmc.loom.task.prod.ClientProductionRunTask')) {
+            dependsOn remapped
+            outputs.upToDateWhen { false }
+            mods.setFrom(remapped.flatMap { it.archiveFile })
+            runDir.set(instance)
+            useXVFB.set(false)
+            programArgs.addAll('--width', '1280', '--height', '720', '--username', 'LauncherCheck')
+            jvmArgs.addAll('-Xmx2G', '-XX:+EnableDynamicAgentLoading',
+                    '-Dmatictf.launcherCheck.output=' + results.absolutePath)
+            doFirst {
+                def installed = new File(instance, 'mods/matictf_client.jar')
+                if (!installed.isFile()) throw new GradleException('Prepare the disposable instance with MatictfLauncher.exe first.')
+            }
+            doLast {
+                if (!new File(results, 'result.txt').isFile() || new File(results, 'result.txt').text.trim() != 'PASS') {
+                    throw new GradleException('Launcher game verification did not pass; see build/launcher-check/results/checks.txt')
+                }
+            }
+        }
+    }
+}

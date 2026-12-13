@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "matictf_auto_mace_check",
+  "version": "1.0.0",
+  "name": "AutoMace in-game verification",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.mccheat.check.AutoMaceCheck"] },
+  "mixins": ["auto-mace-check.mixins.json"]
+}

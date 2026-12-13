@@ -1,0 +1,23 @@
+// Disposable Fabric dev-game launch for exercising the Java Attach API bridge.
+allprojects {
+    afterEvaluate { project ->
+        if (!project.plugins.hasPlugin('fabric-loom')) return
+        def buildId = project.findProperty('launcherBuild')
+        if (!buildId) throw new GradleException('Pass -PlauncherBuild=<launcher payload hash>.')
+
+        project.loom.runs.create('launcherSmoke') {
+            client()
+            runDir('build/launcher-smoke/run')
+            programArgs('--width', '1280', '--height', '720', '--username', 'MatictfAttachCheck')
+            vmArg('-Dmatictf.injectable=true')
+            vmArg('-Dmatictf.injectable.build=' + buildId)
+        }
+        for (def name : ['autoMaceCheck', 'pearlCatchCheck']) {
+            def featureRun = project.loom.runs.findByName(name)
+            if (featureRun != null) {
+                featureRun.vmArg('-Dmatictf.injectable=true')
+                featureRun.vmArg('-Dmatictf.injectable.build=' + buildId)
+            }
+        }
+    }
+}

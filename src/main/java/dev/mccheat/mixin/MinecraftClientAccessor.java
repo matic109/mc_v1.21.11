@@ -15,6 +15,9 @@ public interface MinecraftClientAccessor {
     boolean mccheat$doAttack();
 
     @Accessor("itemUseCooldown")
+    int mccheat$getItemUseCooldown();
+
+    @Accessor("itemUseCooldown")
     void mccheat$setItemUseCooldown(int cooldown);
 
     @Accessor("attackCooldown")

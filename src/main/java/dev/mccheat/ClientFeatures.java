@@ -48,7 +48,15 @@ public final class ClientFeatures {
 
     public static void tick(MinecraftClient client) {
         pollModuleKeybinds(client);
+        if (PearlCatchModule.ownsActions(client)) AutoMaceModule.suspend(client);
+        PearlCatchModule.tick(client);
+        if (PearlCatchModule.ownsActions(client)) {
+            SilentAim.tick(client);
+            return;
+        }
+        FastPlace.tick(client);
         if (client.player == null || client.world == null || client.interactionManager == null) {
+            AutoMaceModule.tick(client);
             return;
         }
         Blink.tick(client);
@@ -75,7 +83,6 @@ public final class ClientFeatures {
         BaseFinder.tick(client);
         StaffDetector.tick(client);
         AutoOreMiner.tick(client);
-        PearlCatchModule.tick(client);
         BreachSwapModule.tick(client);
         AttributeSwapModule.tick(client);
         AutoDHand.tick(client);
@@ -279,7 +286,7 @@ public final class ClientFeatures {
             if (down && !wasDown) {
                 boolean enabled = !AnticheatTestMod.CONFIG.moduleEnabled(module.id());
                 AnticheatTestMod.CONFIG.setModuleEnabled(module.id(), enabled);
-                AnticheatTestMod.CONFIG.save();
+                if (!module.id().equals("pearlCatch")) AnticheatTestMod.CONFIG.save();
                 AttributeSwapModule.onModuleToggled(module.id(), enabled);
                 Notifications.moduleToggled(module.name(), enabled);
             }

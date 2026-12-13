@@ -3,7 +3,6 @@ package dev.mccheat;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -478,12 +477,11 @@ public final class DonutBlockEsp {
      * World-space overlay: the block cube is filled and edged with the vanilla debug box shader, so
      * every marker sits exactly on its block instead of drifting with the projected HUD.
      */
-    public static void renderWorld(WorldRenderContext context) {
+    public static void renderWorld(VertexConsumerProvider consumers) {
         if (!AnticheatTestMod.CONFIG.moduleEnabled(ID) || markers.isEmpty()) return;
         if (Bypass.hideVisuals()) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.world == null) return;
-        VertexConsumerProvider consumers = context.consumers();
         if (consumers == null) return;
         Camera camera = client.gameRenderer.getCamera();
         if (camera == null || !camera.isReady()) return;

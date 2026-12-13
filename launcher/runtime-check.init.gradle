@@ -1,0 +1,94 @@
+// Exercise the EXE against vanilla and Fabric production games without a startup client mod.
+allprojects {
+    afterEvaluate { project ->
+        if (!project.plugins.hasPlugin('fabric-loom')) return
+        def extension = project.loom
+        def runDirectory = project.file(project.findProperty('runtimeCheckDirectory') ?: 'build/runtime-check/vanilla with spaces ü')
+        def assets = new File(project.gradle.gradleUserHomeDir, 'caches/fabric-loom/assets')
+        def checks = project.sourceSets.create('runtimeCheck')
+        checks.java.srcDir(project.file('launcher/runtime-check/java'))
+        checks.java.srcDir(project.file('tools/pearl-catch-check/java'))
+        checks.java.srcDir(project.file('tools/auto-mace-check/live/java'))
+        checks.java.exclude('dev/mccheat/check/PearlCatchCheck.java', 'dev/mccheat/check/mixin/**')
+        checks.compileClasspath += project.sourceSets.main.output + project.sourceSets.main.compileClasspath + project.sourceSets.attachAgent.output
+        project.tasks.register('runtimeCheckJar', Jar) {
+            from checks.output
+            archiveFileName = 'runtime-check.jar'
+            destinationDirectory = project.layout.buildDirectory.dir('runtime-check')
+            manifest.attributes('Agent-Class': 'dev.mccheat.attach.RuntimeProbe', 'Premain-Class': 'dev.mccheat.attach.RuntimeProbe',
+                    'Can-Retransform-Classes': 'true')
+        }
+        project.tasks.register('checkRuntimeBridge', JavaExec) {
+            dependsOn 'runtimeCheckJar', 'attachAgentJar', 'runtimePayloadJar'
+            javaLauncher = project.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+            mainClass = 'dev.mccheat.attach.RuntimeProbe'
+            classpath = project.files(project.tasks.named('runtimeCheckJar').flatMap { it.archiveFile },
+                    project.tasks.named('attachAgentJar').flatMap { it.archiveFile }, project.sourceSets.main.compileClasspath)
+            jvmArgs '-javaagent:' + project.file('build/runtime-check/runtime-check.jar').absolutePath
+            args '--isolation', project.file('build/injection/matictf_attach_agent.jar').absolutePath
+        }
+        project.tasks.register('checkRuntimeBytecode', JavaExec) {
+            dependsOn 'runtimeCheckJar', 'runtimePayloadJar', 'attachAgentJar'
+            javaLauncher = project.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+            mainClass = 'dev.mccheat.attach.RuntimeProbe'
+            classpath = project.files(project.tasks.named('runtimeCheckJar').flatMap { it.archiveFile },
+                    project.tasks.named('runtimeBridgeJar').flatMap { it.archiveFile },
+                    project.tasks.named('attachAgentJar').flatMap { it.archiveFile }, extension.minecraftProvider.minecraftClientJar,
+                    project.configurations.minecraftLibraries, project.configurations.minecraftRuntimeLibraries)
+            args '--preflight', project.file('build/injection/matictf_runtime.jar').absolutePath
+        }
+        project.tasks.register('runRuntimeVanilla', JavaExec) {
+            dependsOn 'downloadAssets'
+            javaLauncher = project.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+            mainClass = 'net.minecraft.client.main.Main'
+            classpath = project.files(extension.minecraftProvider.minecraftClientJar,
+                    project.configurations.minecraftLibraries, project.configurations.minecraftRuntimeLibraries)
+            workingDir = runDirectory
+            jvmArgs '-Xmx2G', '-XX:+EnableDynamicAgentLoading', '--enable-native-access=ALL-UNNAMED'
+            if (project.findProperty('runtimeCheckToken')) {
+                jvmArgs '-Dmatictf.runtimeCheck.token=' + project.property('runtimeCheckToken')
+            }
+            if (project.findProperty('pearlRuntimeTrials')) {
+                jvmArgs '-Dmatictf.pearlCheck.trials=' + project.property('pearlRuntimeTrials')
+            }
+            if (project.findProperty('pearlRuntimeStress')) {
+                jvmArgs '-Dmatictf.pearlCheck.stress=true', '-Dmatictf.pearlCheck.port=25639'
+            }
+            args '--version', '1.21.11', '--username', (project.findProperty('runtimeCheckUser') ?: 'RuntimeCheck'), '--accessToken', '0',
+                    '--gameDir', runDirectory.absolutePath, '--assetsDir', assets.absolutePath,
+                    '--assetIndex', '1.21.11-' + extension.minecraftProvider.versionInfo.assetIndex().id(), '--width', '1280', '--height', '720'
+            doFirst {
+                runDirectory.mkdirs()
+                if (new File(runDirectory, 'mods').exists()) throw new GradleException('The vanilla check requires no mods folder.')
+            }
+        }
+        project.tasks.register('exportRuntimeVanilla') {
+            dependsOn 'downloadAssets'
+            doLast {
+                def game = project.tasks.named('runRuntimeVanilla', JavaExec).get()
+                def output = project.file('build/runtime-check/vanilla-launch.json')
+                output.parentFile.mkdirs()
+                output.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([
+                        java: game.javaLauncher.get().executablePath.asFile.absolutePath,
+                        classpath: game.classpath.asPath,
+                        assets: assets.absolutePath,
+                        assetIndex: '1.21.11-' + extension.minecraftProvider.versionInfo.assetIndex().id()]))
+            }
+        }
+        def pluginLoader = project.plugins.getPlugin('fabric-loom').class.classLoader
+        def fabricApi = project.configurations.detachedConfiguration(project.dependencies.create(
+                "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"))
+        fabricApi.transitive = false
+        project.tasks.register('runRuntimeFabric', pluginLoader.loadClass('net.fabricmc.loom.task.prod.ClientProductionRunTask')) {
+            outputs.upToDateWhen { false }
+            mods.setFrom(fabricApi)
+            runDir.set(project.file('build/runtime-check/fabric with spaces ü'))
+            useXVFB.set(false)
+            programArgs.addAll('--width', '1280', '--height', '720', '--username', 'RuntimeCheck')
+            jvmArgs.addAll('-Xmx2G', '-XX:+EnableDynamicAgentLoading', '--enable-native-access=ALL-UNNAMED')
+            if (project.findProperty('runtimeCheckToken')) {
+                jvmArgs.add('-Dmatictf.runtimeCheck.token=' + project.property('runtimeCheckToken'))
+            }
+        }
+    }
+}

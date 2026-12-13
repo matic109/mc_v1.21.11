@@ -1,6 +1,6 @@
 # Matictf Client
 
-A client-side Fabric mod for Minecraft Java Edition **1.21.11**. Open the in-game interface with **Right Shift** to browse modules, adjust their settings, and manage the client configuration.
+A client for Minecraft Java Edition **1.21.11**, available as a Windows executable loader or a Fabric mod. Open the in-game interface with **Right Shift** to browse modules, adjust their settings, and manage the client configuration.
 
 ![Matictf Client GUI](gui_preview.png)
 
@@ -98,7 +98,7 @@ The module list below reflects the categories and names currently registered in 
 
 Module availability and settings vary. Changes to module state and settings are stored in the client configuration.
 
-## Requirements
+## Requirements for the Fabric JAR
 
 * Minecraft Java Edition **1.21.11**
 * **Java 21**
@@ -106,6 +106,23 @@ Module availability and settings vary. Changes to module state and settings are 
 * Fabric API for Minecraft 1.21.11
 
 ## Install a built mod
+
+For the **single Windows executable**, use the included [Launcher.exe](launcher/dist/Launcher.exe) while Minecraft Java 1.21.11 is running. The loader attaches the embedded client to the selected game process; press **Right Shift** when activation completes. This path needs no files in `mods` and works without Fabric. A Java 21 x64 JDK with the Attach API is required. To build the executable, install Java 21 x64 and MSYS2 UCRT64 with `g++` and `windres` on `PATH`; see [launcher/README.md](launcher/README.md).
+
+The loader can also be used from PowerShell for diagnostics:
+
+```powershell
+.\launcher\build.ps1 -OutputName Launcher.exe
+.\launcher\dist\Launcher.exe --list
+.\launcher\dist\Launcher.exe --inject <minecraft-process-id>
+```
+
+Use `--target <minecraft-process-id>` to open the loader for one selected game.
+The executable validates the embedded payload and reports activation only after
+the game acknowledges the matching build. Close Minecraft before replacing the
+executable with a build containing a different payload.
+
+AutoMace uses manual aiming and retains its weapon switching and shield sequence settings. Recorded Grim/NCP flags and test limitations are documented in [docs/anticheat-flags](docs/anticheat-flags/README.md).
 
 1. Install Fabric Loader for Minecraft 1.21.11 and launch the Fabric profile once.
 2. Download or build `matictf\_client.jar` (see below).

@@ -1,6 +1,7 @@
 package dev.mccheat.mixin;
 
 import dev.mccheat.AnticheatTestMod;
+import dev.mccheat.AutoMaceModule;
 import dev.mccheat.BreachSwapModule;
 import dev.mccheat.AutoShieldBreaker;
 import dev.mccheat.HitFlick;
@@ -24,6 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ClientPlayerInteractionManagerMixin {
     @Inject(method = "attackEntity", at = @At("HEAD"))
     private void mccheat$criticals(PlayerEntity player, Entity target, CallbackInfo ci) {
+        if (AutoMaceModule.isAttacking()) return;
         if (!AnticheatTestMod.CONFIG.moduleEnabled("criticals")) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player != player || client.getNetworkHandler() == null) return;
@@ -49,6 +51,7 @@ public abstract class ClientPlayerInteractionManagerMixin {
     /** AutoShieldBreaker: selects an axe before a hit that lands on a raised shield. */
     @Inject(method = "attackEntity", at = @At("HEAD"))
     private void mccheat$autoShieldBreaker(PlayerEntity player, Entity target, CallbackInfo ci) {
+        if (AutoMaceModule.isAttacking()) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player != player) return;
         AutoShieldBreaker.onAttack(client, player, target);
@@ -57,6 +60,7 @@ public abstract class ClientPlayerInteractionManagerMixin {
     /** Hit Flick: sends the displaced rotation just before the hit. */
     @Inject(method = "attackEntity", at = @At("HEAD"))
     private void mccheat$hitFlick(PlayerEntity player, Entity target, CallbackInfo ci) {
+        if (AutoMaceModule.isAttacking()) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player != player) return;
         HitFlick.beforeAttack(client, player, target);
@@ -65,6 +69,7 @@ public abstract class ClientPlayerInteractionManagerMixin {
     /** Hit Flick: restores the real rotation right after the hit. */
     @Inject(method = "attackEntity", at = @At("TAIL"))
     private void mccheat$hitFlickRestore(PlayerEntity player, Entity target, CallbackInfo ci) {
+        if (AutoMaceModule.isAttacking()) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player != player) return;
         HitFlick.afterAttack(client, player);
@@ -73,6 +78,7 @@ public abstract class ClientPlayerInteractionManagerMixin {
     /** SpearMaceDTap's On Attack mode: queues the mace follow-up behind the user's spear hit. */
     @Inject(method = "attackEntity", at = @At("HEAD"))
     private void mccheat$spearMaceDTap(PlayerEntity player, Entity target, CallbackInfo ci) {
+        if (AutoMaceModule.isAttacking()) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player != player) return;
         SpearMaceDTap.onManualAttack(client, player, target);
@@ -80,6 +86,7 @@ public abstract class ClientPlayerInteractionManagerMixin {
 
     @Inject(method = "attackEntity", at = @At("HEAD"), cancellable = true)
     private void mccheat$breachSwap(PlayerEntity player, Entity target, CallbackInfo ci) {
+        if (AutoMaceModule.isAttacking()) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (!BreachSwapModule.onAttack(client, player, target)) return;
         // The silent attack was already sent, so the vanilla packet must not follow it.

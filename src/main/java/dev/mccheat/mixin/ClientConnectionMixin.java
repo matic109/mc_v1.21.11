@@ -1,6 +1,7 @@
 package dev.mccheat.mixin;
 
 import dev.mccheat.BackTrack;
+import dev.mccheat.AutoMaceModule;
 import dev.mccheat.Blink;
 import dev.mccheat.FakeLag;
 import dev.mccheat.SilentAim;
@@ -14,6 +15,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Fake Lag buffers movement packets, Blink buffers every outgoing packet. */
 @Mixin(ClientConnection.class)
 public abstract class ClientConnectionMixin {
+    @Inject(method = "sendInternal", at = @At("RETURN"))
+    private void mccheat$autoMaceSentPose(Packet<?> packet, io.netty.channel.ChannelFutureListener listener,
+                                        boolean flush, CallbackInfo ci) {
+        AutoMaceModule.recordMovement((ClientConnection) (Object) this, packet);
+    }
+
     @Inject(method = "send(Lnet/minecraft/network/packet/Packet;)V", at = @At("HEAD"), cancellable = true)
     private void mccheat$silentAim(Packet<?> packet, CallbackInfo ci) {
         if (SilentAim.handle((ClientConnection) (Object) this, packet)) ci.cancel();

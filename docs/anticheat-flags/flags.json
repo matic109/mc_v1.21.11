@@ -1,0 +1,30 @@
+{
+  "latestMatrix": {
+    "grim": {
+      "flaggedScenarios": 1,
+      "executedScenarios": 42,
+      "checks": ["TimerLimit"],
+      "locations": [
+        {
+          "scenario": "outside-reach",
+          "player": "Macetarget",
+          "run": "final-automace-20261213-grim-2"
+        }
+      ]
+    },
+    "ncp": {
+      "flaggedScenarios": 6,
+      "executedScenarios": 45,
+      "checks": ["MOVING_SURVIVALFLY"],
+      "locations": [
+        {"scenario": "falling-target", "player": "Macetarget", "runs": [1, 2, 3]},
+        {"scenario": "correction", "player": "Maceattacker", "runs": [1, 2, 3]}
+      ]
+    }
+  },
+  "allObservedChecks": {
+    "grim": ["TimerLimit", "Hitboxes", "Simulation"],
+    "ncp": ["MOVING_SURVIVALFLY", "FIGHT_DIRECTION"]
+  },
+  "note": "Local observations only; check presence does not establish AutoMace causation."
+}

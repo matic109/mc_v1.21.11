@@ -1,6 +1,6 @@
 package dev.mccheat;
 
-import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
@@ -56,7 +56,13 @@ public final class ModConfig {
     // --- Storage locations -------------------------------------------------
 
     private static Path baseDir() {
-        return FabricLoader.getInstance().getConfigDir().resolve("matictf");
+        return configDirectory().resolve("matictf");
+    }
+
+    private static Path configDirectory() {
+        String configured = System.getProperty("fabric.configDir");
+        return configured == null ? MinecraftClient.getInstance().runDirectory.toPath().resolve("config")
+                : Path.of(configured);
     }
 
     private static Path profilesDir() {
@@ -215,7 +221,7 @@ public final class ModConfig {
 
     /** Deletes config files written by older builds of this client. */
     private static void removeLegacyConfigs() {
-        Path configDir = FabricLoader.getInstance().getConfigDir();
+        Path configDir = configDirectory();
         try {
             Files.deleteIfExists(configDir.resolve("anticheat-test.properties"));
         } catch (Exception ignored) { }
@@ -268,6 +274,8 @@ public final class ModConfig {
         for (Map.Entry<String, Boolean> entry : extraModules.entrySet()) {
             entry.setValue(Boolean.parseBoolean(p.getProperty("moduleEnabled." + entry.getKey(), "false")));
         }
+        // A saved profile describes settings, not a queued throwable activation.
+        extraModules.put("pearlCatch", false);
         for (Map.Entry<String, Double> entry : moduleSettings.entrySet()) {
             entry.setValue(Double.parseDouble(p.getProperty("moduleSetting." + entry.getKey(), Double.toString(entry.getValue()))));
         }
@@ -336,7 +344,7 @@ public final class ModConfig {
         p.setProperty("uiScroll", Double.toString(uiScroll));
         p.setProperty("uiConfigScroll", Integer.toString(uiConfigScroll));
         for (Map.Entry<String, Boolean> entry : extraModules.entrySet()) {
-            p.setProperty("moduleEnabled." + entry.getKey(), Boolean.toString(entry.getValue()));
+            p.setProperty("moduleEnabled." + entry.getKey(), Boolean.toString(!entry.getKey().equals("pearlCatch") && entry.getValue()));
         }
         for (Map.Entry<String, Double> entry : moduleSettings.entrySet()) {
             p.setProperty("moduleSetting." + entry.getKey(), Double.toString(entry.getValue()));
@@ -353,6 +361,7 @@ public final class ModConfig {
     }
 
     public boolean moduleEnabled(String id) {
+        if (!InjectionBridge.isActive()) return false;
         return switch (id) {
             case "aimAssist" -> aimAssist;
             case "triggerBot" -> triggerBot;

@@ -1,6 +1,7 @@
 package dev.mccheat.mixin;
 
 import dev.mccheat.AnticheatTestMod;
+import dev.mccheat.AutoMaceModule;
 import dev.mccheat.BaseFinder;
 import dev.mccheat.TriggerBot;
 import net.minecraft.client.MinecraftClient;
@@ -8,10 +9,13 @@ import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.network.packet.s2c.play.BlockBreakingProgressS2CPacket;
 import net.minecraft.network.packet.s2c.play.BlockEventS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.EntityS2CPacket;
+import net.minecraft.network.packet.s2c.play.EntityPositionSyncS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlaySoundFromEntityS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldEventS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldTimeUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,6 +25,28 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientPlayNetworkHandler.class)
 public abstract class ClientPlayNetworkHandlerMixin {
+    @Inject(method = "onEntity", at = @At("RETURN"))
+    private void mccheat$autoMaceStationary(EntityS2CPacket packet, CallbackInfo ci) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (!client.isOnThread() || client.world == null || !packet.isPositionChanged()
+                || packet.getDeltaX() != 0 || packet.getDeltaY() != 0 || packet.getDeltaZ() != 0) return;
+        AutoMaceModule.confirmTargetStationary(packet.getEntity(client.world));
+    }
+
+    @Inject(method = "onEntityPositionSync", at = @At("RETURN"))
+    private void mccheat$autoMaceStationarySync(EntityPositionSyncS2CPacket packet, CallbackInfo ci) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (!client.isOnThread() || client.world == null || packet.values().deltaMovement().lengthSquared() > 1.0E-8) return;
+        AutoMaceModule.confirmTargetStationary(client.world.getEntityById(packet.id()));
+    }
+
+    @Inject(method = "onPlayerPositionLook", at = @At("HEAD"))
+    private void mccheat$autoMaceCorrection(PlayerPositionLookS2CPacket packet, CallbackInfo ci) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        // Vanilla re-enters this method on the game thread after its thread check.
+        if (client.isOnThread()) AutoMaceModule.onServerCorrection(client);
+    }
+
     @Inject(method = "onWorldTimeUpdate", at = @At("HEAD"))
     private void mccheat$triggerBotServerTps(WorldTimeUpdateS2CPacket packet, CallbackInfo ci) {
         TriggerBot.onUpdateTimePacket();

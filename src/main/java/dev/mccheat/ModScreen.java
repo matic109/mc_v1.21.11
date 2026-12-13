@@ -1008,7 +1008,7 @@ public final class ModScreen extends Screen {
     private static List<List<ModuleCatalog.Setting>> settingRows(ModuleCatalog.Module module) {
         List<List<ModuleCatalog.Setting>> rows = new ArrayList<>();
         Map<Integer, List<ModuleCatalog.Setting>> grouped = new HashMap<>();
-        for (ModuleCatalog.Setting setting : module.settings()) {
+        for (ModuleCatalog.Setting setting : module.visibleSettings(AnticheatTestMod.CONFIG)) {
             if (setting.row() <= 0) {
                 List<ModuleCatalog.Setting> solo = new ArrayList<>();
                 solo.add(setting);

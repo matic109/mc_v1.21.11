@@ -1,0 +1,64 @@
+// Isolated in-game verification; excluded from the normal mod JAR.
+allprojects {
+    afterEvaluate { checkProject ->
+        if (!checkProject.plugins.hasPlugin('fabric-loom')) return
+
+        def checkSources = checkProject.sourceSets.create('pearlCatchCheck')
+        checkSources.java.srcDir(checkProject.file('tools/pearl-catch-check/java'))
+        checkSources.resources.srcDir(checkProject.file('tools/pearl-catch-check/resources'))
+        checkSources.compileClasspath += checkProject.sourceSets.main.output + checkProject.sourceSets.main.compileClasspath
+        checkSources.runtimeClasspath += checkProject.sourceSets.main.output + checkProject.sourceSets.main.runtimeClasspath
+        checkProject.tasks.register('checkPearlProfile', JavaExec) {
+            dependsOn checkSources.classesTaskName
+            javaLauncher = checkProject.javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+            mainClass = 'dev.mccheat.check.PearlProfileCheck'
+            classpath = checkSources.runtimeClasspath
+            args checkProject.file(checkProject.findProperty('pearlProfileOutput') ?: 'build/pearl-catch-check/profile-check').absolutePath
+        }
+
+        checkProject.loom.mods.maybeCreate('anticheat_test').sourceSet(checkProject.sourceSets.main)
+        checkProject.loom.mods.create('matictf_pearl_catch_check') {
+            sourceSet(checkSources)
+        }
+        checkProject.loom.runs.create('pearlCatchCheck') {
+            def seeded = (checkProject.findProperty('pearlCheckSeeded') ?: 'true').toString().toBoolean()
+            client()
+            source(checkSources)
+            runDir('build/pearl-catch-check/run')
+            programArgs('--width', '1280', '--height', '720', '--username', 'PearlCheck')
+            vmArg('-Dmatictf.pearlCheck.seeded=' + seeded)
+            vmArg('-Dmatictf.pearlCheck.output=' + checkProject.file(checkProject.findProperty('pearlCheckOutput') ?: ('build/pearl-catch-check/' + (seeded ? 'results-seeded' : 'results'))).absolutePath)
+            if (checkProject.hasProperty('pearlCheckTrials')) {
+                vmArg('-Dmatictf.pearlCheck.trials=' + checkProject.property('pearlCheckTrials'))
+            }
+        }
+        checkProject.tasks.matching { it.name == 'runPearlCatchCheck' }.configureEach {
+            def seeded = (checkProject.findProperty('pearlCheckSeeded') ?: 'true').toString().toBoolean()
+            def resultFile = new File(checkProject.file(checkProject.findProperty('pearlCheckOutput') ?: ('build/pearl-catch-check/' + (seeded ? 'results-seeded' : 'results'))), 'result.txt')
+            doFirst { java.nio.file.Files.deleteIfExists(resultFile.toPath()) }
+            doLast {
+                if (!resultFile.exists() || resultFile.text.trim() != 'PASS') {
+                    throw new GradleException('PearlCatch in-game check failed; see ' + resultFile.parent + '/checks.txt')
+                }
+            }
+        }
+        checkProject.loom.runs.create('pearlAnticheatCheck') {
+            client()
+            source(checkSources)
+            runDir('build/pearl-anticheat-check/client')
+            programArgs('--width', '960', '--height', '540', '--username', 'PearlCheck')
+            vmArg('-Dmatictf.pearlCheck.anticheatRoot=' + checkProject.file('build/pearl-anticheat-check').absolutePath)
+            vmArg('-Dmatictf.pearlCheck.legacyTrials=' + (checkProject.findProperty('pearlCheckLegacy') ?: 'false'))
+            vmArg('-Dmatictf.pearlCheck.output=' + checkProject.file('build/pearl-anticheat-check/' + (checkProject.findProperty('pearlCheckRun') ?: 'results')).absolutePath)
+        }
+        checkProject.tasks.matching { it.name == 'runPearlAnticheatCheck' }.configureEach {
+            def resultFile = checkProject.file('build/pearl-anticheat-check/' + (checkProject.findProperty('pearlCheckRun') ?: 'results') + '/result.txt')
+            doFirst { java.nio.file.Files.deleteIfExists(resultFile.toPath()) }
+            doLast {
+                if (!resultFile.exists() || resultFile.text.trim() == 'ERROR') {
+                    throw new GradleException('Local anticheat check did not complete; see build/pearl-anticheat-check/results/checks.txt')
+                }
+            }
+        }
+    }
+}

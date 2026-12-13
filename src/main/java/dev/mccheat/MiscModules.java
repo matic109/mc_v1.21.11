@@ -135,7 +135,7 @@ public final class MiscModules {
     }
 
     public static boolean xrayEnabled() {
-        return AnticheatTestMod.CONFIG.moduleEnabled("xray");
+        return AnticheatTestMod.CONFIG.moduleEnabled("xRay");
     }
 
     /** True while an exposure check is running; render mixins must return vanilla values then. */
@@ -144,7 +144,7 @@ public final class MiscModules {
     }
 
     private static boolean xraySetting(String key, boolean fallback) {
-        return AnticheatTestMod.CONFIG.moduleBoolSetting("xray", key, fallback);
+        return AnticheatTestMod.CONFIG.moduleBoolSetting("xRay", key, fallback);
     }
 
     /** True when X-Ray should leave this block visible. Everything else is skipped when drawing. */

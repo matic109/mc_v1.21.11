@@ -28,7 +28,11 @@ public final class ModuleCatalog {
             return options.get(index);
         }
     }
-    public record Module(String id, String category, String name, String detail, boolean risky, List<Setting> settings) { }
+    public record Module(String id, String category, String name, String detail, boolean risky, List<Setting> settings) {
+        public List<Setting> visibleSettings(ModConfig config) {
+            return settings;
+        }
+    }
 
     public static final List<Module> ALL = List.of(
             // ==================== COMBAT ====================
@@ -46,14 +50,14 @@ public final class ModuleCatalog {
                     toggle("ignoreWalls", "Ignore Walls", false),
                     toggle("horizontalOnly", "Horizontal Only", false)),
 
-            module("autoMace", "Combat", "AutoMace", "Slams the crosshair target with a mace after a fall", false,
+            module("autoMace", "Combat", "AutoMace", "Lands a mace slam on the target you aim at during a fall", false,
                     setting("minFall", "Min Fall Distance", 1.0, 10.0, 3.0, " blocks"),
                     setting("attackDelay", "Attack Delay", 0.0, 500.0, 100.0, " ms"),
                     setting("densityThreshold", "Density Threshold", 1.0, 20.0, 7.0, " blocks"),
                     toggle("targetPlayers", "Target Players", true),
                     toggle("targetMobs", "Target Mobs", false),
                     toggle("stunSlam", "Stun Slam", false),
-                    toggle("twoTickStunSlam", "Two-Tick Stun Slam", true),
+                    toggle("twoTickStunSlam", "Hold Axe Before Slam", true),
                     setting("axeShowTicks", "Axe Show Ticks", 1.0, 4.0, 1.0, " ticks"),
                     toggle("onlyAxe", "Only Axe", false),
                     toggle("chainSlams", "Chain Slams", true),
@@ -61,8 +65,7 @@ public final class ModuleCatalog {
                     toggle("autoSwitchMace", "Auto Switch Mace", true),
                     toggle("detectMace", "Detect Mace", true),
                     toggle("requireFullCooldown", "Require Full Cooldown", true),
-                    toggle("stayOnMace", "Stay On Mace", false),
-                    toggle("swingPrevention", "Swing Prevention", true)),
+                    toggle("stayOnMace", "Stay On Mace", false)),
 
             module("breachSwap", "Combat", "BreachSwap", "Swaps to a Breach mace for the hit and straight back afterwards", true,
                     toggle("silent", "Silent Swap", true)),
@@ -72,7 +75,7 @@ public final class ModuleCatalog {
                     toggle("swapBack", "Swap Back", true),
                     setting("swapBackDelay", "Swap Back Delay", 1.0, 20.0, 1.0, " ticks")),
 
-            module("pearlCatch", "Combat", "PearlCatch", "Throws a pearl and a wind charge into it to launch the pearl for a mace drop", false,
+            module("pearlCatch", "Combat", "PearlCatch", "Throws one pearl and one wind charge, then restores your slot and view; zero delay uses the next tick", false,
                     toggle("straightUp", "Straight Up", false),
                     setting("chargeDelay", "Charge Delay", 0.0, 6.0, 1.0, " ticks"),
                     setting("minPitch", "Min Pitch", 0.0, 90.0, 45.0, "°")),

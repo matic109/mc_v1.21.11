@@ -38,7 +38,8 @@ public final class SilentAim {
 
     public static void tick(MinecraftClient client) {
         ClientPlayerEntity player = client.player;
-        if (!AnticheatTestMod.CONFIG.moduleEnabled(ID)) {
+        if (!AnticheatTestMod.CONFIG.moduleEnabled(ID) || AutoMaceModule.ownsRotation()
+                || PearlCatchModule.ownsActions(client)) {
             clear();
             return;
         }
@@ -67,7 +68,8 @@ public final class SilentAim {
      * again with the target rotation and reports that the original must be dropped.
      */
     public static boolean handle(ClientConnection connection, Packet<?> packet) {
-        if (rewriting || rotationTicks <= 0) return false;
+        if (rewriting || rotationTicks <= 0 || AutoMaceModule.ownsRotation()
+                || PearlCatchModule.ownsActions(MinecraftClient.getInstance())) return false;
         if (!(packet instanceof PlayerMoveC2SPacket move) || !move.changesLook()) return false;
         ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player == null) return false;

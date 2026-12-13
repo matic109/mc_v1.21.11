@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "matictf_launcher_check",
+  "version": "1.0.0",
+  "name": "Disposable launcher verification",
+  "environment": "client",
+  "entrypoints": {"client": ["dev.mccheat.launchercheck.LauncherCheck"]},
+  "depends": {"anticheat_test": "*", "fabric-api": "*", "minecraft": "1.21.11"}
+}

@@ -1,17 +1,29 @@
 package dev.mccheat.mixin;
 
 import dev.mccheat.AnticheatTestMod;
+import dev.mccheat.AutoMaceModule;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.util.math.Vec2f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** NoSlow module: removes the item-use and sneaking movement penalties. */
+/** AutoMace packet rotations and NoSlow's item-use/sneaking movement factors. */
 @Mixin(ClientPlayerEntity.class)
 public abstract class ClientPlayerEntityMixin {
+    @Inject(method = "sendMovementPackets", at = @At("HEAD"))
+    private void mccheat$autoMaceLook(CallbackInfo ci) {
+        AutoMaceModule.beginMovement((ClientPlayerEntity) (Object) this);
+    }
+
+    @Inject(method = "sendMovementPackets", at = @At("RETURN"))
+    private void mccheat$autoMaceRestoreLook(CallbackInfo ci) {
+        AutoMaceModule.endMovement();
+    }
+
     @Inject(method = "getActiveItemSpeedMultiplier", at = @At("RETURN"), cancellable = true)
     private void mccheat$noSlowItemUse(CallbackInfoReturnable<Float> cir) {
         if (!AnticheatTestMod.CONFIG.moduleEnabled("noSlow")) return;

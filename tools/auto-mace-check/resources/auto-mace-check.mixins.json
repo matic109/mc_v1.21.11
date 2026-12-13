@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "package": "dev.mccheat.check.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["AttackObservationMixin", "SwingObservationMixin", "MovementObservationMixin"],
+  "client": ["ClientMovementObservationMixin", "DecisionObservationMixin", "CorrectionObservationMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

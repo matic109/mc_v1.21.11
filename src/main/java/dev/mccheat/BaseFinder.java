@@ -3,7 +3,6 @@ package dev.mccheat;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.block.AbstractFurnaceBlock;
 import net.minecraft.block.BarrelBlock;
 import net.minecraft.block.Block;
@@ -604,13 +603,12 @@ public final class BaseFinder {
         return seeThroughLayer;
     }
 
-    public static void renderWorld(WorldRenderContext context) {
+    public static void renderWorld(VertexConsumerProvider consumers) {
         if (!on()) return;
         if (Bypass.hideVisuals()) return;
         if (markers.isEmpty() && soundAlerts.isEmpty()) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.world == null) return;
-        VertexConsumerProvider consumers = context.consumers();
         if (consumers == null) return;
         Camera camera = client.gameRenderer.getCamera();
         if (camera == null || !camera.isReady()) return;

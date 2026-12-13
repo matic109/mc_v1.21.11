@@ -1,6 +1,5 @@
 package dev.mccheat;
 
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderLayers;
@@ -167,11 +166,10 @@ public final class SkyWorld {
 
     // --- rendering ----------------------------------------------------------
 
-    public static void render(WorldRenderContext context) {
+    public static void render(VertexConsumerProvider consumers) {
         if (!enabled()) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.world == null || client.player == null) return;
-        var consumers = context.consumers();
         if (consumers == null) return;
         var camera = client.gameRenderer.getCamera();
         if (camera == null || !camera.isReady()) return;

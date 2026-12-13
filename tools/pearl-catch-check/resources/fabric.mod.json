@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "matictf_pearl_catch_check",
+  "version": "1.0.0",
+  "name": "PearlCatch in-game verification",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.mccheat.check.PearlCatchCheck"] },
+  "mixins": ["pearl-catch-check.mixins.json"]
+}

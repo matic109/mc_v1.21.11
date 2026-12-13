@@ -28,3 +28,121 @@ java {
     withSourcesJar()
 }
 tasks.withType(JavaCompile).configureEach { options.release = 21 }
+tasks.withType(Jar).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+// The regular Fabric artifact retains automatic initialization. Only the launcher's
+// embedded variant defers Java feature registration until a successful attachment.
+def injectionMarker = layout.buildDirectory.file('injection/marker/matictf-injection.properties')
+tasks.register('injectionMarker') {
+    dependsOn tasks.named('remapJar')
+    inputs.file(tasks.named('remapJar').flatMap { it.archiveFile })
+    outputs.file(injectionMarker)
+    doLast {
+        def input = tasks.named('remapJar').get().archiveFile.get().asFile
+        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(input.bytes).encodeHex().toString()
+        def marker = injectionMarker.get().asFile
+        marker.parentFile.mkdirs()
+        marker.text = 'protocol=1\nbuild=' + digest + '\n'
+    }
+}
+tasks.register('injectableJar', Jar) {
+    dependsOn tasks.named('injectionMarker')
+    archiveFileName = 'matictf_injectable.jar'
+    destinationDirectory = layout.buildDirectory.dir('injection')
+    from({ zipTree(tasks.named('remapJar').get().archiveFile.get().asFile) }) {
+        exclude 'META-INF/MANIFEST.MF'
+    }
+    from(injectionMarker)
+}
+
+sourceSets {
+    attachAgent {
+        java.srcDir 'launcher/agent/java'
+    }
+    runtimeClient {
+        java.srcDir 'launcher/runtime/java'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+
+dependencies {
+    attachAgentImplementation 'org.ow2.asm:asm:9.9'
+    attachAgentImplementation 'org.ow2.asm:asm-tree:9.9'
+    attachAgentImplementation 'org.ow2.asm:asm-commons:9.9'
+}
+
+// The EXE carries named bytecode and mappings. Its isolated loader maps the same
+// payload to vanilla, Fabric production, or the development game's namespace.
+def runtimeMappings = providers.provider {
+    fileTree('.gradle/loom-cache/source_mappings').matching { include '*.tiny' }.singleFile
+}
+def runtimeMarker = layout.buildDirectory.file('runtime/marker/matictf-injection.properties')
+tasks.register('runtimeMarker') {
+    dependsOn tasks.named('remapJar'), tasks.named('runtimeClientClasses'), tasks.named('attachAgentJar')
+    inputs.file(tasks.named('remapJar').flatMap { it.archiveFile })
+    inputs.file(tasks.named('attachAgentJar').flatMap { it.archiveFile })
+    inputs.files(sourceSets.runtimeClient.output)
+    inputs.file(runtimeMappings)
+    inputs.file('launcher/runtime/pack.mcmeta')
+    outputs.file(runtimeMarker)
+    doLast {
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        def add = { String name, File input ->
+            digest.update(name.getBytes('UTF-8'))
+            digest.update((byte) 0)
+            digest.update(java.security.MessageDigest.getInstance('SHA-256').digest(input.bytes))
+        }
+        add('client', tasks.named('remapJar').get().archiveFile.get().asFile)
+        add('agent', tasks.named('attachAgentJar').get().archiveFile.get().asFile)
+        add('mappings', runtimeMappings.get())
+        add('pack', file('launcher/runtime/pack.mcmeta'))
+        sourceSets.runtimeClient.output.asFileTree.files.findAll { it.isFile() }.sort { it.name }.each {
+            add(it.name, it)
+        }
+        def marker = runtimeMarker.get().asFile
+        marker.parentFile.mkdirs()
+        marker.text = 'protocol=2\nbuild=' + digest.digest().encodeHex().toString() + '\n'
+    }
+}
+tasks.register('runtimePayloadJar', Jar) {
+    dependsOn tasks.named('runtimeMarker')
+    archiveFileName = 'matictf_runtime.jar'
+    destinationDirectory = layout.buildDirectory.dir('injection')
+    from sourceSets.main.output
+    from sourceSets.runtimeClient.output
+    from runtimeMarker
+    from(runtimeMappings) {
+        rename { 'matictf-runtime.tiny' }
+    }
+    from('launcher/runtime/pack.mcmeta')
+    exclude 'fabric.mod.json', 'anticheat_test.mixins.json'
+}
+
+// Only this JDK-only boundary belongs on the bootstrap search path. Keeping the
+// agent and ASM outside it avoids duplicate agent state and library conflicts.
+def runtimeBridgeClasses = ['dev/mccheat/attach/HookDispatch*.class',
+                            'dev/mccheat/attach/HookCallback.class', 'dev/mccheat/attach/HookReturn.class']
+tasks.register('runtimeBridgeJar', Jar) {
+    archiveFileName = 'matictf_runtime_bridge.jar'
+    destinationDirectory = layout.buildDirectory.dir('injection')
+    from(sourceSets.attachAgent.output) { include runtimeBridgeClasses }
+}
+tasks.register('attachAgentJar', Jar) {
+    dependsOn tasks.named('runtimeBridgeJar')
+    archiveFileName = 'matictf_attach_agent.jar'
+    destinationDirectory = layout.buildDirectory.dir('injection')
+    from(sourceSets.attachAgent.output) { exclude runtimeBridgeClasses }
+    from(tasks.named('runtimeBridgeJar').flatMap { it.archiveFile })
+    from({ configurations.attachAgentRuntimeClasspath.collect { zipTree(it) } }) {
+        exclude 'META-INF/**', 'module-info.class'
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest.attributes(
+        'Agent-Class': 'dev.mccheat.attach.RuntimeAgent',
+        'Main-Class': 'dev.mccheat.attach.AttachmentWorker',
+        'Can-Retransform-Classes': 'true'
+    )
+}

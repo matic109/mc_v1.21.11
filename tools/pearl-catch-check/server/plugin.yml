@@ -1,0 +1,13 @@
+name: PearlObserver
+version: '1.0'
+main: dev.mccheat.check.server.PearlObserver
+api-version: '1.21.11'
+depend: [GrimAC]
+description: Built by Olivia — https://discord.gg/TuYdwURgMH
+commands:
+  pobserve:
+    description: Loopback verification observer control
+    permission: pearlobserver.control
+permissions:
+  pearlobserver.control:
+    default: op
